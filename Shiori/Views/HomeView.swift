@@ -82,12 +82,11 @@ struct HomeView: View {
             }
             .shadow(color: .black.opacity(0.3), radius: 10, y: 2)
 
-            MasteryStrip(items: items)
-                .frame(height: 6)
+            todayProgress
 
             controls
+                .padding(.top, 4)
 
-            todayLine
             credit
         }
     }
@@ -135,17 +134,34 @@ struct HomeView: View {
         }
     }
 
-    private var todayLine: some View {
-        let t = store.today
-        var parts: [String] = []
-        if store.dueCount > 0 { parts.append("復習 \(store.dueCount)") }
-        if store.newAvailableToday > 0 { parts.append("新規 \(store.newAvailableToday)") }
-        if !store.confusionPairs.isEmpty { parts.append("混同 \(store.confusionPairs.count)組") }
-        if t.reviewed > 0 { parts.append("今日 \(t.reviewed)問") }
-        return Text(parts.isEmpty ? "今日の分は完了。▶ で自由に練習できます" : parts.joined(separator: "  ·  "))
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(.white.opacity(0.8))
-            .frame(maxWidth: .infinity)
+    /// Apple Music–style scrubber for today: kana finished today vs. what is still waiting
+    /// (due reviews + today's new kana).
+    private var todayProgress: some View {
+        let due = Set(store.dueIDs())
+        let done = store.records.filter { Calendar.current.isDateInToday($0.value.lastSeen) && !due.contains($0.key) }.count
+        let left = due.count + store.newAvailableToday
+        let total = done + left
+        let value = total == 0 ? 1 : Double(done) / Double(total)
+        return VStack(spacing: 7) {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.25))
+                    Capsule().fill(.white.opacity(0.95))
+                        .frame(width: max(6, g.size.width * value))
+                }
+            }
+            .frame(height: 6)
+            .animation(.smooth(duration: 0.5), value: value)
+            HStack {
+                Text("今日 \(done)個")
+                Spacer()
+                Text(left > 0 ? "残り \(left)個" : "完了")
+            }
+            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.72))
+            .contentTransition(.numericText())
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var credit: some View {
@@ -278,33 +294,5 @@ struct PhotoScrim: View {
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
-    }
-}
-
-/// Thin bar showing how a book's kana are spread across proficiency levels.
-struct MasteryStrip: View {
-    let items: [KanaItem]
-    var onDark = true
-    @Environment(StudyStore.self) private var store
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        GeometryReader { g in
-            HStack(spacing: 2) {
-                ForEach(Array(Proficiency.allCases.reversed())) { p in
-                    let n = store.count(p, in: items)
-                    if n > 0 {
-                        Capsule()
-                            .fill(color(p))
-                            .frame(width: max(3, (g.size.width - 12) * CGFloat(n) / CGFloat(max(items.count, 1))))
-                    }
-                }
-            }
-        }
-    }
-
-    private func color(_ p: Proficiency) -> Color {
-        if p == .new { return onDark ? .white.opacity(0.22) : theme.ink.opacity(0.1) }
-        return onDark ? .white.opacity(0.35 + 0.65 * p.heat) : theme.accent.opacity(0.2 + 0.8 * p.heat)
     }
 }

@@ -1,6 +1,6 @@
 // 栞 (Shiori) build settings.
 // Put your Unsplash Access Key in Config/Secrets.xcconfig (git-ignored):
 //   UNSPLASH_ACCESS_KEY = xxxxxxxx
-// Without it the home screen uses the photos bundled in Nihongo/Resources/Photos.
+// Without it the home screen uses the photos bundled in Shiori/Resources/Photos.
 UNSPLASH_ACCESS_KEY =
 #include? "Secrets.xcconfig"

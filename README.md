@@ -39,13 +39,13 @@ iOS 原生的日语学习 App，SwiftUI + Liquid Glass，需要 iOS 26 及以上
 
 `Secrets.xcconfig` 已经写进 `.gitignore`，不会被提交。照片按 Unsplash API 规范标注作者署名，并上报下载次数。
 
-自带照片的作者：ERIC MIYAGI、Nguyen TP Hai、Yucong Cai、Vista Wei、Winged Jedi、Jase Bloor、Yu Kato、David Emrich（详见 `Nihongo/Resources/photos.json`）。
+自带照片的作者：ERIC MIYAGI、Nguyen TP Hai、Yucong Cai、Vista Wei、Winged Jedi、Jase Bloor、Yu Kato、David Emrich（详见 `Shiori/Resources/photos.json`）。
 
 ## 装到 iPhone
 
-1. 用 Xcode 打开 `Nihongo.xcodeproj`
-2. 选中 Nihongo target → Signing & Capabilities → Team 选你的 Apple ID（免费账号也可以，但每 7 天要重新装一次）
-   - 如果提示 Bundle Identifier 被占用，把 `com.shuo.nihongo` 改成别的任意名字
+1. 用 Xcode 打开 `Shiori.xcodeproj`
+2. 选中 Shiori target → Signing & Capabilities → Team 选你的 Apple ID（免费账号也可以，但每 7 天要重新装一次）
+   - 如果提示 Bundle Identifier 被占用，把 `com.shuo.shiori` 改成别的任意名字
 3. 用数据线把 iPhone 连到 Mac，在 iPhone 上打开「设置 → 隐私与安全性 → 开发者模式」
 4. 在 Xcode 顶部选择你的 iPhone，按 ⌘R 运行
 5. 第一次打开时如果提示「未受信任的开发者」：设置 → 通用 → VPN 与设备管理 → 信任
@@ -54,11 +54,11 @@ iOS 原生的日语学习 App，SwiftUI + Liquid Glass，需要 iOS 26 及以上
 
 ## 结构
 
-- `Nihongo/Resources/kana.json`：假名数据（字源、联想记忆、发音要点、例词、易混假名）
-- `Nihongo/Models/StudyStore.swift`：共用的记忆系统，包括阶段、熟练度、间隔复习、混淆组和统计
-- `Nihongo/Session/PracticeSession.swift`：出题引擎，决定下一道题
-- `Nihongo/Models/PhotoStore.swift`：Unsplash 照片
-- `Nihongo/Views/`：界面（首页、五十音热力图、ライブラリ、检索、练习）
+- `Shiori/Resources/kana.json`：假名数据（字源、联想记忆、发音要点、例词、易混假名）
+- `Shiori/Models/StudyStore.swift`：共用的记忆系统，包括阶段、熟练度、间隔复习、混淆组和统计
+- `Shiori/Session/PracticeSession.swift`：出题引擎，决定下一道题
+- `Shiori/Models/PhotoStore.swift`：Unsplash 照片
+- `Shiori/Views/`：界面（首页、五十音热力图、ライブラリ、检索、练习）
 - `Config/`：xcconfig 和 Info.plist
 
 ## 之后

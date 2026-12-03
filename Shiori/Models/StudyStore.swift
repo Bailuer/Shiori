@@ -138,6 +138,8 @@ struct ConfusionStat: Codable, Equatable {
 struct DayStat: Codable, Equatable {
     /// kana introduced
     var learned = 0
+    /// words introduced
+    var wordsLearned = 0
     /// answers given
     var reviewed = 0
     var correct = 0
@@ -150,6 +152,7 @@ struct DayStat: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         learned = try c.decodeIfPresent(Int.self, forKey: .learned) ?? 0
+        wordsLearned = try c.decodeIfPresent(Int.self, forKey: .wordsLearned) ?? 0
         reviewed = try c.decodeIfPresent(Int.self, forKey: .reviewed) ?? 0
         correct = try c.decodeIfPresent(Int.self, forKey: .correct) ?? 0
         seconds = try c.decodeIfPresent(Double.self, forKey: .seconds) ?? 0
@@ -175,6 +178,10 @@ struct Preferences: Codable, Equatable {
     var roundSize = 20
     /// new kana introduced per day
     var dailyNew = 10
+    /// new words introduced per day
+    var dailyNewWords = 10
+    /// mix vocabulary (new words and word reviews) into practice
+    var modeVocab = true
     var autoPlay = true
     var fontStyle: KanaFontStyle = .mincho
     var modeReverse = true
@@ -192,6 +199,8 @@ struct Preferences: Codable, Equatable {
         let d = Preferences()
         roundSize = try c.decodeIfPresent(Int.self, forKey: .roundSize) ?? d.roundSize
         dailyNew = try c.decodeIfPresent(Int.self, forKey: .dailyNew) ?? d.dailyNew
+        dailyNewWords = try c.decodeIfPresent(Int.self, forKey: .dailyNewWords) ?? d.dailyNewWords
+        modeVocab = try c.decodeIfPresent(Bool.self, forKey: .modeVocab) ?? d.modeVocab
         autoPlay = try c.decodeIfPresent(Bool.self, forKey: .autoPlay) ?? d.autoPlay
         fontStyle = try c.decodeIfPresent(KanaFontStyle.self, forKey: .fontStyle) ?? d.fontStyle
         modeReverse = try c.decodeIfPresent(Bool.self, forKey: .modeReverse) ?? d.modeReverse
@@ -229,6 +238,7 @@ final class StudyStore {
     @ObservationIgnored private var savePending = false
     @ObservationIgnored private let url: URL
     @ObservationIgnored let library = KanaLibrary.shared
+    @ObservationIgnored let vocab = VocabLibrary.shared
 
     init(inMemory: Bool = false) {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -293,7 +303,8 @@ final class StudyStore {
             .map(\.key)
     }
 
-    var dueCount: Int { dueIDs().count }
+    /// Due kana and (when the word book is on) due word dimensions
+    var dueCount: Int { dueIDs().filter { prefs.modeVocab || !VocabLibrary.isWordKey($0) }.count }
 
     var newAvailableToday: Int { max(0, min(prefs.dailyNew - today.learned, unlearnedInBook.count)) }
 
@@ -308,7 +319,8 @@ final class StudyStore {
             .map(\.key)
     }
 
-    var totalLearned: Int { records.count }
+    /// kana with a record (word dimensions are counted by `wordsStarted`)
+    var totalLearned: Int { records.keys.filter { library.item($0) != nil }.count }
 
     func count(_ p: Proficiency, in items: [KanaItem]) -> Int {
         items.filter { proficiency($0.id) == p }.count
@@ -335,7 +347,7 @@ final class StudyStore {
         if c.count <= 0 { confusions[k] = nil } else { confusions[k] = c }
     }
 
-    /// Open confusion pairs, most frequent first
+    /// Open kana confusion pairs, most frequent first (word and kanji pairs: `wordConfusionPairs`)
     var confusionPairs: [(a: KanaItem, b: KanaItem, stat: ConfusionStat)] {
         confusions
             .compactMap { key, stat -> (KanaItem, KanaItem, ConfusionStat)? in
@@ -496,7 +508,7 @@ final class StudyStore {
     /// 済 — the user already knows it; never schedule again.
     func markMastered(_ id: String) {
         var r = records[id] ?? .fresh()
-        if records[id] == nil { days[Self.dayKey(), default: DayStat()].learned += 1 }
+        if records[id] == nil, library.item(id) != nil { days[Self.dayKey(), default: DayStat()].learned += 1 }
         r.mastered = true
         r.graduated = true
         r.stage = max(r.stage, 3)

@@ -219,6 +219,13 @@ final class KanaLibrary {
                 }
             }
         }
+        // The vocabulary books are reading material too (04 読解 / 聞き取り): read their kana readings.
+        for row in Self.vocabRows() where row.count == 4 && !seen.contains(row[1]) {
+            seen.insert(row[1])
+            if let parts = Self.split(row[1], kanaIndex) {
+                ws.append(WordEntry(w: row[1], s: row[0], m: row[2], parts: parts))
+            }
+        }
         words = ws
         var index: [String: [WordEntry]] = [:]
         for w in ws {
@@ -226,6 +233,18 @@ final class KanaLibrary {
         }
         wordsByItem = index
     }
+
+    private struct VocabRows: Decodable { let words: [[String]] }
+
+    private static func vocabRows() -> [[String]] {
+        guard let url = Bundle.main.url(forResource: "vocab_n5", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(VocabRows.self, from: data) else { return [] }
+        return file.words
+    }
+
+    /// The kana items a kana string is made of (nil if it contains anything else)
+    func split(_ word: String) -> [KanaItem]? { Self.split(word, byKana) }
 
     private static func split(_ word: String, _ byKana: [String: KanaItem]) -> [KanaItem]? {
         let chars = Array(word)

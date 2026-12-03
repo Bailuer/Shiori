@@ -18,6 +18,7 @@ struct PracticeView: View {
     @State private var text = ""
     @State private var activeSince: Date? = .now
     @State private var detail: KanaItem?
+    @State private var wordDetail: Vocab?
 
     private var outcome: Outcome? {
         if case .feedback(let o) = session.phase { return o }
@@ -48,6 +49,7 @@ struct PracticeView: View {
             Speaker.shared.stop()
         }
         .sheet(item: $detail) { KanaDetailSheet(item: $0).themed().environment(store) }
+        .sheet(item: $wordDetail) { WordDetailSheet(word: $0).themed().environment(store) }
     }
 
     private func close() {
@@ -112,7 +114,7 @@ struct PracticeView: View {
     }
 
     private var tools: some View {
-        let id = session.exercise?.item.id ?? ""
+        let id = session.exercise?.unitID ?? ""
         let starred = store.starred.contains(id)
         return HStack(spacing: 0) {
             toolButton { store.toggleStar(id) } label: {
@@ -128,6 +130,8 @@ struct PracticeView: View {
                 Button("ゆっくり再生", systemImage: "tortoise") { speakPrompt(slow: true) }
                 if let item = session.exercise?.item {
                     Button("詳細を見る", systemImage: "info.circle") { detail = item }
+                } else if let w = session.exercise?.vocab {
+                    Button("詳細を見る", systemImage: "info.circle") { wordDetail = w }
                 }
                 Toggle("自動で発音", isOn: Binding(get: { store.prefs.autoPlay }, set: { store.prefs.autoPlay = $0 }))
                 Divider()
@@ -194,11 +198,16 @@ struct PracticeView: View {
 
     private func exerciseHeader(_ ex: Exercise) -> some View {
         HStack(spacing: 8) {
-            Text(ex.kind.title)
+            Text(ex.title)
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(theme.ink.opacity(0.07), in: .capsule)
+            if let d = ex.dimension {
+                Label(d.label, systemImage: d.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.accent)
+            }
             if let o = outcome, o.correct, let g = o.grade {
                 Label(String(format: "%.1f秒 · %@", o.seconds, g.label), systemImage: "bolt.fill")
                     .font(.system(size: 13, weight: .semibold))
@@ -213,24 +222,35 @@ struct PracticeView: View {
 
     @ViewBuilder
     private func exerciseBody(_ ex: Exercise) -> some View {
-        switch ex.kind {
-        case .intro:
-            IntroCard(item: ex.item)
-        case .recall, .wordReading:
-            TypingExercise(exercise: ex, outcome: outcome, text: $text,
-                           onKey: { session.noteKeystroke() },
-                           submit: { session.submit(text) })
-        default:
-            ChoiceExercise(exercise: ex, outcome: outcome, choose: { session.choose($0) })
+        if let w = ex.vocab {
+            WordExerciseBody(exercise: ex, word: w, outcome: outcome, text: $text,
+                             onKey: { session.noteKeystroke() },
+                             submit: { session.submit(text) },
+                             choose: { session.choose($0) })
+        } else if let item = ex.item {
+            switch ex.kind {
+            case .intro:
+                IntroCard(item: item)
+            case .recall, .wordReading:
+                TypingExercise(exercise: ex, item: item, outcome: outcome, text: $text,
+                               onKey: { session.noteKeystroke() },
+                               submit: { session.submit(text) })
+            default:
+                ChoiceExercise(exercise: ex, item: item, outcome: outcome, choose: { session.choose($0) })
+            }
         }
     }
 
     @ViewBuilder
     private func feedback(_ ex: Exercise, _ o: Outcome) -> some View {
-        if let word = ex.word, ex.kind == .wordReading || ex.kind == .dictation {
-            WordReveal(word: word, focus: ex.item, outcome: o)
-        } else if !o.correct {
-            MistakeCard(item: ex.item, confusedWith: o.confusedWith, typed: o.typed) { detail = ex.item }
+        if let w = ex.vocab {
+            VocabReveal(exercise: ex, word: w, outcome: o) { wordDetail = w }
+        } else if let item = ex.item {
+            if let word = ex.word, ex.kind == .wordReading || ex.kind == .dictation {
+                WordReveal(word: word, focus: item, outcome: o)
+            } else if !o.correct {
+                MistakeCard(item: item, confusedWith: o.confusedWith, typed: o.typed) { detail = item }
+            }
         }
     }
 
@@ -248,10 +268,10 @@ struct PracticeView: View {
         case .empty:
             GlassActionBar(actions: [
                 BarAction(id: "b", title: "ホームへ", color: theme.secondaryInk) { close() },
-                BarAction(id: "a", title: "新しいかなを+5", color: green, prominent: true) { session.allowMoreNew() },
+                BarAction(id: "a", title: "新しく覚える +5", color: green, prominent: true) { session.allowMoreNew() },
             ], namespace: glass)
         case .feedback(let o):
-            if !o.correct || session.exercise?.kind == .wordReading || session.exercise?.kind == .dictation {
+            if let ex = session.exercise, session.waitsForNext(ex, o) {
                 GlassActionBar(actions: [
                     BarAction(id: "a", title: "次へ", color: green, prominent: true) { session.next() },
                 ], namespace: glass)
@@ -260,12 +280,12 @@ struct PracticeView: View {
         case .question:
             if let ex = session.exercise {
                 switch ex.kind {
-                case .intro:
+                case .intro, .wordIntro:
                     GlassActionBar(actions: [
                         BarAction(id: "b", title: "もう知ってる", color: theme.secondaryInk) { session.acknowledgeIntro(alreadyKnown: true) },
                         BarAction(id: "a", title: "覚えた", color: green, prominent: true) { session.acknowledgeIntro(alreadyKnown: false) },
                     ], namespace: glass)
-                case .recall, .wordReading:
+                case .recall, .wordReading, .wordReadingInput:
                     GlassActionBar(actions: [
                         BarAction(id: "b", title: "わからない", color: red) { session.giveUp() },
                         BarAction(id: "a", title: "決定", color: green, prominent: true) { session.submit(text) },
@@ -287,11 +307,13 @@ struct PracticeView: View {
         guard let ex = session.exercise else { return }
         session.begin()
         switch ex.kind {
-        case .intro:
-            if store.prefs.autoPlay { speak(ex.item.speechText, delay: 300) }
-        case .listening, .dictation:
+        case .intro, .wordIntro:
+            if store.prefs.autoPlay { speakPrompt(delay: 300) }
+        case .listening, .dictation, .wordListening, .wordForm:
             speakPrompt(delay: 250)
         case .confusion where !ex.showGlyph:
+            speakPrompt(delay: 250)
+        case .wordConfusion where ex.dimension == .form:
             speakPrompt(delay: 250)
         default: break
         }
@@ -299,16 +321,20 @@ struct PracticeView: View {
 
     private func onPhase(_ phase: PracticePhase) {
         guard case .feedback(let o) = phase, let ex = session.exercise else { return }
-        if let w = ex.word, ex.kind == .wordReading || ex.kind == .dictation {
+        if let v = ex.vocab {
+            // the sound joins the picture once the answer is in (unless the sound was the question)
+            let heard = ex.kind == .wordListening || ex.kind == .wordForm || (ex.kind == .wordConfusion && ex.dimension == .form)
+            if store.prefs.autoPlay && (!heard || !o.correct) { speak(v.speechText) }
+        } else if let w = ex.word, ex.kind == .wordReading || ex.kind == .dictation {
             if store.prefs.autoPlay || ex.kind == .wordReading { speak(w.w) }
-        } else if !o.correct, store.prefs.autoPlay {
-            speak(ex.item.speechText)
+        } else if !o.correct, store.prefs.autoPlay, let item = ex.item {
+            speak(item.speechText)
         }
     }
 
     private func speakPrompt(slow: Bool = false, delay: Int = 0) {
         guard let ex = session.exercise else { return }
-        speak(ex.word.map(\.w) ?? ex.item.speechText, slow: slow, delay: delay)
+        speak(ex.vocab?.speechText ?? ex.word.map(\.w) ?? ex.item?.speechText ?? "", slow: slow, delay: delay)
     }
 
     private func speak(_ s: String, slow: Bool = false, delay: Int = 0) {
@@ -391,6 +417,7 @@ struct IntroCard: View {
 
 struct ChoiceExercise: View {
     let exercise: Exercise
+    let item: KanaItem
     let outcome: Outcome?
     let choose: (Choice) -> Void
     @Environment(StudyStore.self) private var store
@@ -409,37 +436,37 @@ struct ChoiceExercise: View {
         switch ex.kind {
         case .listening, .dictation:
             VStack(spacing: 10) {
-                SpeakButton(text: ex.word?.w ?? ex.item.speechText)
+                SpeakButton(text: ex.word?.w ?? item.speechText)
                 Text(ex.kind == .dictation ? "聞こえた単語はどれ？" : "聞こえたかなはどれ？")
                     .font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
             }
             .frame(maxWidth: .infinity)
         case .romajiToKana:
             VStack(alignment: .leading, spacing: 6) {
-                Text(ex.item.romaji)
+                Text(item.romaji)
                     .font(.system(size: 72, weight: .regular, design: .rounded))
                     .foregroundStyle(theme.ink)
-                Text("\(ex.item.script.label)で書くと？")
+                Text("\(item.script.label)で書くと？")
                     .font(.system(size: 15, weight: .medium)).foregroundStyle(theme.secondaryInk)
             }
         case .counterpart:
             VStack(alignment: .leading, spacing: 6) {
-                KanaGlyph(text: ex.item.kana, size: 110)
+                KanaGlyph(text: item.kana, size: 110)
                 Text("対応する\(ex.target?.script.label ?? "")は？")
                     .font(.system(size: 15, weight: .medium)).foregroundStyle(theme.secondaryInk)
             }
         case .confusion:
             VStack(alignment: .leading, spacing: 10) {
                 if ex.showGlyph {
-                    KanaGlyph(text: ex.item.kana, size: 120)
+                    KanaGlyph(text: item.kana, size: 120)
                 } else {
-                    SpeakButton(text: ex.item.speechText).frame(maxWidth: .infinity)
+                    SpeakButton(text: item.speechText).frame(maxWidth: .infinity)
                 }
                 Text("以前まちがえた組み合わせです。よく見て区別しましょう。")
                     .font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
             }
         default:
-            KanaGlyph(text: ex.item.kana, size: 130)
+            KanaGlyph(text: item.kana, size: 130)
         }
     }
 
@@ -532,6 +559,7 @@ struct SpeakButton: View {
 
 struct TypingExercise: View {
     let exercise: Exercise
+    let item: KanaItem
     let outcome: Outcome?
     @Binding var text: String
     let onKey: () -> Void
@@ -553,7 +581,7 @@ struct TypingExercise: View {
                         .font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
                 }
             } else {
-                KanaGlyph(text: exercise.item.kana, size: 130)
+                KanaGlyph(text: item.kana, size: 130)
             }
 
             TextField("ローマ字", text: $text)
@@ -571,7 +599,7 @@ struct TypingExercise: View {
                 .glassEffect(.regular.tint(tint), in: .rect(cornerRadius: 22, style: .continuous))
 
             if let o = outcome, !o.correct, exercise.word == nil {
-                Text(o.gaveUp ? "正解：\(exercise.item.romaji)" : "正解：\(exercise.item.romaji)（あなた：\(o.typed ?? "")）")
+                Text(o.gaveUp ? "正解：\(item.romaji)" : "正解：\(item.romaji)（あなた：\(o.typed ?? "")）")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.hex(0xEF4B3C))
             }
@@ -715,16 +743,30 @@ struct CheckpointView: View {
                 .foregroundStyle(theme.ink)
                 .padding(.top, 20)
 
+                let newWords = session.roundNew.filter { $0.hasPrefix("w:") }.count
                 HStack(spacing: 12) {
                     metric("正答率", session.roundAccuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
                     metric("平均反応", session.roundAverage.map { String(format: "%.1f秒", $0) } ?? "–")
-                    metric("新しいかな", "\(session.roundNew.count)")
+                    metric(newWords > 0 ? "新規" : "新しいかな", "\(session.roundNew.count)")
                 }
 
-                if !session.roundItems.isEmpty {
+                let kanaEntries = session.roundItems.filter { KanaLibrary.shared.item($0.id) != nil }
+                let wordEntries = session.roundItems.compactMap { e in
+                    VocabLibrary.shared.word(unit: e.id).map { (word: $0, clean: e.clean) }
+                }
+                if !wordEntries.isEmpty {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                        ForEach(wordEntries, id: \.word.id) { e in
+                            WordChip(word: e.word, missed: !e.clean)
+                                .onTapGesture { Speaker.shared.speak(e.word.speechText) }
+                        }
+                    }
+                    .contentCard(theme, padding: 12)
+                }
+                if !kanaEntries.isEmpty {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
-                        ForEach(session.roundItems.indices, id: \.self) { i in
-                            let entry = session.roundItems[i]
+                        ForEach(kanaEntries.indices, id: \.self) { i in
+                            let entry = kanaEntries[i]
                             if let item = KanaLibrary.shared.item(entry.id) {
                                 HeatCell(item: item, height: 64)
                                     .overlay(alignment: .bottomTrailing) {
@@ -766,7 +808,7 @@ struct EmptyPracticeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("今日の分はおしまい").font(KanaFont.mincho(32, bold: true)).foregroundStyle(theme.ink)
-            Text("復習が必要なかなはありません。新しいかなを追加で学ぶこともできます。")
+            Text("復習が必要なかなや単語はありません。新しいかなや単語を追加で学ぶこともできます。")
                 .font(.system(size: 15)).foregroundStyle(theme.secondaryInk)
         }
         .padding(.horizontal, 28)

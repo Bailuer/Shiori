@@ -12,9 +12,11 @@ struct LibraryView: View {
             List {
                 Section {
                     row("教材", "books.vertical", detail: store.book.title) { BookPickerView() }
+                    row("単語帳", "character.book.closed",
+                        detail: "\(store.wordsStarted) / \(VocabLibrary.shared.words.count)") { WordBookView() }
                     row("ブックマーク", "star", detail: store.starred.isEmpty ? nil : "\(store.starred.count)") { StarredView() }
-                    row("まちがえやすいかな", "arrow.left.arrow.right",
-                        detail: store.confusionPairs.isEmpty ? nil : "\(store.confusionPairs.count)組") { ConfusionView() }
+                    row("まちがえやすい組み合わせ", "arrow.left.arrow.right",
+                        detail: store.allConfusionCount == 0 ? nil : "\(store.allConfusionCount)組") { ConfusionView() }
                     row("統計", "chart.bar.xaxis") { StatsView() }
                     row("発音と表記のルール", "text.book.closed") { RuleNotesView() }
                     row("設定", "gearshape") { SettingsView() }
@@ -65,8 +67,8 @@ struct LibraryView: View {
     @ViewBuilder
     private var recentGrid: some View {
         let recent = store.records.sorted { $0.value.lastSeen > $1.value.lastSeen }
-            .prefix(12)
             .compactMap { KanaLibrary.shared.item($0.key) }
+            .prefix(12)
         if recent.isEmpty {
             Text("まだ学習したかなはありません。ホームの ▶ から始めましょう。")
                 .font(.system(size: 15))
@@ -143,6 +145,34 @@ struct BookPickerView: View {
                 .buttonStyle(.plain)
                 .listRowBackground(Color.clear)
             }
+            Section {
+                ForEach(VocabBook.allCases) { b in
+                    NavigationLink { WordBookView() } label: {
+                        HStack(spacing: 16) {
+                            VocabBookCover(book: b, width: 64)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(b.title).font(.system(size: 18, weight: .semibold))
+                                Text(b.subtitle).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+                                Text("\(store.wordsStarted) / \(VocabLibrary.shared.words.count)")
+                                    .font(.system(size: 13, design: .rounded))
+                                    .foregroundStyle(theme.secondaryInk)
+                            }
+                            Spacer()
+                            Text(store.prefs.modeVocab ? "自動" : "オフ")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(store.prefs.modeVocab ? theme.accent : theme.secondaryInk)
+                        }
+                        .foregroundStyle(theme.ink)
+                        .padding(.vertical, 6)
+                    }
+                    .listRowBackground(Color.clear)
+                }
+            } header: {
+                Text("単語帳").font(.system(size: 20, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+            } footer: {
+                Text("単語は選ばなくても、読みのかなを覚えたものから練習に自動で混ざります。")
+                    .font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -181,18 +211,31 @@ struct StarredView: View {
     @Environment(\.theme) private var theme
     @State private var opened: KanaItem?
 
+    @State private var openedWord: Vocab?
+
     var body: some View {
         let items = store.starred.compactMap { KanaLibrary.shared.item($0) }.sorted { $0.order < $1.order }
+        let words = store.starredWords
         Group {
-            if items.isEmpty {
+            if items.isEmpty && words.isEmpty {
                 ContentUnavailableView("ブックマークはまだありません", systemImage: "star",
                                        description: Text("学習中に右上の ☆ をタップすると、ここに追加されます。"))
             } else {
                 ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
-                        ForEach(items) { item in
-                            Button { opened = item } label: { HeatCell(item: item, height: 70) }
-                                .buttonStyle(.plain)
+                    VStack(alignment: .leading, spacing: 16) {
+                        if !words.isEmpty {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                                ForEach(words) { w in
+                                    Button { openedWord = w } label: { WordChip(word: w) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                            ForEach(items) { item in
+                                Button { opened = item } label: { HeatCell(item: item, height: 70) }
+                                    .buttonStyle(.plain)
+                            }
                         }
                     }
                     .padding(16)
@@ -202,6 +245,7 @@ struct StarredView: View {
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
         .navigationTitle("ブックマーク")
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
+        .sheet(item: $openedWord) { WordDetailSheet(word: $0).themed().environment(store) }
     }
 }
 
@@ -214,17 +258,18 @@ struct ConfusionView: View {
 
     var body: some View {
         let pairs = store.confusionPairs
+        let wordPairs = store.wordConfusionPairs
         List {
             Section {
                 Text("実際に答えを間違えた組み合わせを記録しています。練習中に自動で辨別ドリルが出題され、素早く正解すると記録が減っていきます。")
                     .font(.system(size: 14))
                     .foregroundStyle(theme.secondaryInk)
                     .listRowBackground(Color.clear)
-                if !pairs.isEmpty {
+                if !pairs.isEmpty || !wordPairs.isEmpty {
                     Button {
                         app.start(.confusion, store: store)
                     } label: {
-                        Label("まちがえやすいかなだけ練習", systemImage: "play.fill")
+                        Label("まちがえやすいものだけ練習", systemImage: "play.fill")
                             .font(.system(size: 17, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -234,11 +279,22 @@ struct ConfusionView: View {
                     .listRowSeparator(.hidden)
                 }
             }
-            if pairs.isEmpty {
+            if pairs.isEmpty && wordPairs.isEmpty {
                 ContentUnavailableView("まだ記録はありません", systemImage: "checkmark.seal",
                                        description: Text("間違えた組み合わせがここに表示されます"))
                     .listRowBackground(Color.clear)
-            } else {
+            }
+            if !wordPairs.isEmpty {
+                Section {
+                    ForEach(wordPairs, id: \.pair.id) { entry in
+                        WordConfusionRow(pair: entry.pair, stat: entry.stat)
+                            .listRowBackground(Color.clear)
+                    }
+                } header: {
+                    Text("単語・漢字").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+                }
+            }
+            if !pairs.isEmpty {
                 ForEach(pairs.indices, id: \.self) { i in
                     let p = pairs[i]
                     HStack(spacing: 14) {
@@ -260,7 +316,7 @@ struct ConfusionView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-        .navigationTitle("まちがえやすいかな")
+        .navigationTitle("まちがえやすい組み合わせ")
     }
 
     private func pairGlyph(_ k: KanaItem) -> some View {
@@ -305,6 +361,10 @@ struct StatsView: View {
             }
             GridRow {
                 stat("学習したかな", "\(store.totalLearned)", "個", "character.book.closed", .blue)
+                stat("学習した単語", "\(store.wordsStarted)", "語", "text.book.closed", .teal)
+            }
+            GridRow {
+                stat("習熟した単語", "\(store.wordsSettled)", "語", "checkmark.seal", .mint)
                 stat("累計学習時間", "\(Int(store.totalSeconds / 60))", "分", "clock.fill", .purple)
             }
         }
@@ -370,5 +430,56 @@ struct TintedIconLabel: LabelStyle {
             configuration.icon.foregroundStyle(color).frame(width: 20)
             configuration.title
         }
+    }
+}
+
+/// One recorded word / kanji mix-up.
+struct WordConfusionRow: View {
+    let pair: WordConfusion
+    let stat: ConfusionStat
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 14) {
+            switch pair {
+            case let .words(a, b, d):
+                side(a, d)
+                Image(systemName: "arrow.left.arrow.right").foregroundStyle(theme.secondaryInk)
+                side(b, d)
+                Spacer()
+                Label(d.label, systemImage: d.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.accent)
+            case let .kanji(a, b):
+                glyph(String(a))
+                Image(systemName: "arrow.left.arrow.right").foregroundStyle(theme.secondaryInk)
+                glyph(String(b))
+                Spacer()
+                Label("字形", systemImage: WordDimension.form.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.accent)
+            }
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(stat.count)回").font(.system(size: 17, weight: .semibold, design: .rounded))
+                Text("累計 \(stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+            }
+            .foregroundStyle(theme.ink)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func side(_ w: Vocab, _ d: WordDimension) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(w.written).font(KanaFont.font(store.prefs.fontStyle, size: 20, bold: false)).lineLimit(1)
+            Text(d == .meaning ? w.meaning : w.reading)
+                .font(.system(size: 11)).foregroundStyle(theme.secondaryInk).lineLimit(1)
+        }
+        .foregroundStyle(theme.ink)
+        .frame(maxWidth: 96, alignment: .leading)
+    }
+
+    private func glyph(_ k: String) -> some View {
+        Text(k).font(KanaFont.font(store.prefs.fontStyle, size: 34)).foregroundStyle(theme.ink).frame(width: 50)
     }
 }

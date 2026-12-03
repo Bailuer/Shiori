@@ -23,6 +23,24 @@ enum ExerciseKind: String, Equatable {
     /// hear a real word → choose its spelling
     case dictation
 
+    // Vocabulary — each exercise trains one dimension of one word
+    /// 新しい単語 — written form, reading, meaning
+    case wordIntro
+    /// 意味: word → choose the meaning
+    case wordMeaning
+    /// 意味: meaning → choose the word
+    case wordFromMeaning
+    /// 意味: hear the word → choose the meaning
+    case wordListening
+    /// 読み: kanji → choose the reading
+    case wordReadingChoice
+    /// 読み: kanji → type the reading
+    case wordReadingInput
+    /// 字形: reading (+ meaning) → choose how it's written
+    case wordForm
+    /// まちがえやすい単語 — a pair the user mixed up
+    case wordConfusion
+
     var title: String {
         switch self {
         case .intro: "はじめまして"
@@ -34,18 +52,34 @@ enum ExerciseKind: String, Equatable {
         case .wordReading: "単語を読む"
         case .counterpart: "ひらがな ↔ カタカナ"
         case .dictation: "単語の聞き取り"
+        case .wordIntro: "新しい単語"
+        case .wordMeaning: "意味を選ぶ"
+        case .wordFromMeaning: "単語を選ぶ"
+        case .wordListening: "聞いて意味を選ぶ"
+        case .wordReadingChoice: "読み方を選ぶ"
+        case .wordReadingInput: "読み方を入力"
+        case .wordForm: "表記を選ぶ"
+        case .wordConfusion: "まちがえやすい単語"
         }
     }
 
-    var isTyping: Bool { self == .recall || self == .wordReading }
+    var isTyping: Bool { self == .recall || self == .wordReading || self == .wordReadingInput }
+
+    var isIntro: Bool { self == .intro || self == .wordIntro }
 
     /// (fast, ok) limits in seconds for a correct answer. Typing is measured from the first
     /// keystroke plus hesitation, so plain typing time isn't counted as recall time.
+    /// Word questions get a little longer: there is a whole word (and Chinese options) to read.
     func speedLimits(parts: Int) -> (Double, Double) {
         switch self {
         case .recall: (2.2, 5.5)
-        case .wordReading: (1.2 + 0.6 * Double(parts), 3 + 1.3 * Double(parts))
+        case .wordReading, .wordReadingInput: (1.2 + 0.6 * Double(parts), 3 + 1.3 * Double(parts))
         case .listening, .dictation: (2.6, 5.8)
+        case .wordMeaning: (2.5, 6.0)
+        case .wordFromMeaning: (2.8, 6.5)
+        case .wordListening: (3.0, 6.5)
+        case .wordReadingChoice: (2.4, 5.8)
+        case .wordForm, .wordConfusion: (2.6, 6.0)
         default: (2.0, 5.0)
         }
     }
@@ -55,22 +89,46 @@ struct Choice: Identifiable, Equatable {
     let id: String
     let label: String
     let correct: Bool
-    /// the kana this option stands for (to record confusions)
+    /// the kana (or word) this option stands for (to record confusions)
     var itemID: String?
+    /// word exercises: the pair of ids to record as a confusion if this wrong option is picked
+    /// (two word dimension keys, two kanji "j:大"/"j:太", or two kana ids)
+    var confusion: [String]?
 }
 
 struct Exercise: Identifiable, Equatable {
     let id = UUID()
     let kind: ExerciseKind
-    let item: KanaItem
+    /// the kana being practised (kana exercises)
+    var item: KanaItem?
     var options: [Choice] = []
     var word: WordEntry?
     /// confusion drill: true = show the glyph, choose the reading; false = hear it, choose the glyph
     var showGlyph = true
     /// the counterpart to choose (`.counterpart`)
     var target: KanaItem?
+    /// the word being practised (word exercises)
+    var vocab: Vocab?
+    /// which of the word's records this exercise trains (nil for the intro card)
+    var dimension: WordDimension?
+    /// word exercises: show the extra clue (the meaning on 読み/字形, the reading on 意味 when the spelling is ambiguous)
+    var hint = false
 
     static func == (a: Exercise, b: Exercise) -> Bool { a.id == b.id }
+
+    /// The memory record this exercise grades
+    var recordID: String {
+        if let v = vocab { return dimension.map(v.key) ?? v.unitID }
+        return item?.id ?? ""
+    }
+
+    /// The kana or the word ("w:…") — used for spacing and bookmarks
+    var unitID: String { vocab?.unitID ?? item?.id ?? "" }
+
+    var title: String {
+        if kind == .wordForm, let v = vocab { return v.hasKanji ? "漢字を選ぶ" : "つづりを選ぶ" }
+        return kind.title
+    }
 
     var optionsAreGlyphs: Bool {
         switch kind {
@@ -79,6 +137,18 @@ struct Exercise: Identifiable, Equatable {
         default: false
         }
     }
+
+    /// Word exercises whose options are Japanese words (vs Chinese meanings)
+    var optionsAreWords: Bool {
+        switch kind {
+        case .wordFromMeaning, .wordReadingChoice, .wordForm: true
+        case .wordConfusion: dimension != .meaning
+        default: false
+        }
+    }
+
+    /// Mora count used for typing speed limits
+    var parts: Int { word?.parts.count ?? vocab?.parts.count ?? 1 }
 }
 
 struct Outcome: Equatable {
@@ -89,6 +159,8 @@ struct Outcome: Equatable {
     var typed: String?
     var confusedWith: KanaItem?
     var gaveUp = false
+    /// the confusion pair recorded by this answer (word exercises)
+    var noted: [String]?
 }
 
 enum PracticePhase: Equatable {
@@ -101,7 +173,7 @@ enum PracticePhase: Equatable {
 enum PracticeFocus: Equatable {
     /// the normal loop: the system decides everything
     case auto
-    /// weakest kana + confusion drills, no new kana
+    /// weakest kana and words + confusion drills, nothing new
     case weak
     /// only confusion drills
     case confusion
@@ -110,7 +182,8 @@ enum PracticeFocus: Equatable {
 // MARK: - Session
 
 /// One continuous practice run. The user never picks what comes next: due reviews, learning steps,
-/// confusion drills, new kana and word reading are interleaved from the memory state.
+/// confusion drills, new kana, new words and word reading are interleaved from the memory state.
+/// Kana and word dimensions share the same records, schedule and queue.
 @Observable
 final class PracticeSession: Identifiable {
     let id = UUID()
@@ -122,9 +195,10 @@ final class PracticeSession: Identifiable {
     private(set) var roundAnswers = 0
     private(set) var roundCorrect = 0
     private(set) var roundTimes: [Double] = []
+    /// kana ids and word units ("w:…") introduced this round
     private(set) var roundNew: [String] = []
     private(set) var roundConfusions = 0
-    /// item → answered correctly every time this round
+    /// kana id / word unit → answered correctly every time this round
     private(set) var roundItems: [(id: String, clean: Bool)] = []
 
     var roundSize: Int { store.prefs.roundSize }
@@ -138,17 +212,23 @@ final class PracticeSession: Identifiable {
         var claimedKnown = false
     }
 
+    /// record id → in-session learning steps (kana ids and word dimension keys alike)
     @ObservationIgnored private var learning: [String: LearnState] = [:]
     @ObservationIgnored private var step = 0
+    /// last few units shown (kana ids / "w:…"), so the same thing doesn't come back right away
     @ObservationIgnored private var recent: [String] = []
     @ObservationIgnored private var gradedThisSession: Set<String> = []
     @ObservationIgnored private var lastDrillStep = -10
     @ObservationIgnored private var extraNew = 0
+    @ObservationIgnored private var extraNewWords = 0
+    @ObservationIgnored private var lastNewWasWord = false
     @ObservationIgnored private var shownAt = Date.now
     @ObservationIgnored private var firstKeyAt: Date?
     @ObservationIgnored private var pending: Task<Void, Never>?
 
     private var lib: KanaLibrary { .shared }
+    private var vocab: VocabLibrary { .shared }
+    private var quiz: VocabQuiz { VocabQuiz(store: store) }
 
     init?(store: StudyStore, focus: PracticeFocus = .auto) {
         self.store = store
@@ -182,10 +262,10 @@ final class PracticeSession: Identifiable {
         guard phase == .question, let ex = exercise else { return }
         let secs = elapsed()
         var confused: KanaItem?
-        if !choice.correct, let other = choice.itemID, other != ex.item.id {
+        if ex.vocab == nil, !choice.correct, let other = choice.itemID, other != ex.item?.id {
             confused = lib.item(other)
         }
-        resolve(correct: choice.correct, seconds: secs, chosenID: choice.id, typed: nil, confusedWith: confused)
+        resolve(correct: choice.correct, seconds: secs, chosen: choice, typed: nil, confusedWith: confused)
     }
 
     func submit(_ text: String) {
@@ -195,38 +275,57 @@ final class PracticeSession: Identifiable {
         let secs = elapsed(typedCount: typed.count)
         var ok: Bool
         var confused: KanaItem?
-        if ex.kind == .wordReading, let w = ex.word {
+        var noted: [String]?
+        if ex.kind == .wordReadingInput, let v = ex.vocab {
+            ok = Romaji.normalize(typed) == Romaji.normalize(v.romaji) || Romaji.toHiragana(typed) == v.reading
+            // typed the reading of another word that shares a kanji (今日 → いま): a real mix-up
+            if !ok, let other = vocab.words(romaji: typed).first(where: { o in
+                o.id != v.id && o.hasKanji && !Set(o.kanji).isDisjoint(with: v.kanji)
+            }) {
+                noted = [v.key(.reading), other.key(.reading)]
+            }
+        } else if ex.kind == .wordReading, let w = ex.word {
             ok = Romaji.normalize(typed) == Romaji.normalize(w.romaji)
-        } else {
-            ok = ex.item.acceptedAnswers.contains(typed) || Romaji.normalize(typed) == Romaji.normalize(ex.item.romaji)
-            if !ok, let other = lib.item(romaji: typed, script: ex.item.script), other.id != ex.item.id {
+        } else if let item = ex.item {
+            ok = item.acceptedAnswers.contains(typed) || Romaji.normalize(typed) == Romaji.normalize(item.romaji)
+            if !ok, let other = lib.item(romaji: typed, script: item.script), other.id != item.id {
                 confused = other
             }
+        } else {
+            ok = false
         }
-        resolve(correct: ok, seconds: secs, chosenID: nil, typed: typed, confusedWith: confused)
+        resolve(correct: ok, seconds: secs, chosen: nil, typed: typed, confusedWith: confused, noted: noted)
     }
 
-    /// わからない
+    /// わからない — sits where 次へ was, so a tap in the first moments is a stray double-tap, not an answer.
     func giveUp() {
-        guard phase == .question else { return }
-        resolve(correct: false, seconds: elapsed(), chosenID: nil, typed: nil, confusedWith: nil, gaveUp: true)
+        guard phase == .question, Date.now.timeIntervalSince(shownAt) > 0.45 else { return }
+        resolve(correct: false, seconds: elapsed(), chosen: nil, typed: nil, confusedWith: nil, gaveUp: true)
     }
 
-    private func resolve(correct: Bool, seconds: Double, chosenID: String?, typed: String?,
-                         confusedWith: KanaItem?, gaveUp: Bool = false) {
+    private func resolve(correct: Bool, seconds: Double, chosen: Choice?, typed: String?,
+                         confusedWith: KanaItem?, noted: [String]? = nil, gaveUp: Bool = false) {
         guard let ex = exercise else { return }
-        let item = ex.item
-        let id = item.id
-        let (fast, ok) = ex.kind.speedLimits(parts: ex.word?.parts.count ?? 1)
+        let id = ex.recordID
+        let (fast, ok) = ex.kind.speedLimits(parts: ex.parts)
         let grade: SpeedGrade? = correct ? (seconds <= fast ? .fast : (seconds <= ok ? .ok : .slow)) : nil
 
-        // confusion bookkeeping
-        if let other = confusedWith {
-            store.noteConfusion(id, other.id)
+        // confusion bookkeeping — kana
+        if let other = confusedWith, let item = ex.item {
+            store.noteConfusion(item.id, other.id)
             roundConfusions += 1
         }
-        if ex.kind == .confusion, correct, grade != .slow {
-            for o in ex.options where o.itemID != nil && o.itemID != id { store.relieveConfusion(id, o.itemID!) }
+        if ex.kind == .confusion, correct, grade != .slow, let item = ex.item {
+            for o in ex.options where o.itemID != nil && o.itemID != item.id { store.relieveConfusion(item.id, o.itemID!) }
+        }
+        // … and words: the pair behind the wrong option (or the typed reading)
+        let pair = correct ? nil : (chosen?.confusion ?? noted)
+        if let pair, pair.count == 2 {
+            store.noteConfusion(pair[0], pair[1])
+            roundConfusions += 1
+        }
+        if ex.kind == .wordConfusion, correct, grade != .slow {
+            for o in ex.options { if let p = o.confusion, p.count == 2 { store.relieveConfusion(p[0], p[1]) } }
         }
 
         store.log(id, ok: correct, seconds: seconds, grade: grade)
@@ -237,7 +336,10 @@ final class PracticeSession: Identifiable {
             case .kanaToRomaji, .romajiToKana, .listening, .confusion, .counterpart: store.promote(id, to: 2)
             case .recall: store.promote(id, to: 3)
             case .wordReading, .dictation: store.promote(id, to: 4)
-            case .intro: break
+            case .wordMeaning, .wordReadingChoice, .wordConfusion: store.promote(id, to: 2)
+            case .wordFromMeaning, .wordListening, .wordReadingInput: store.promote(id, to: 3)
+            case .wordForm: store.promote(id, to: ex.hint ? 2 : 3)
+            case .intro, .wordIntro: break
             }
         }
 
@@ -274,36 +376,54 @@ final class PracticeSession: Identifiable {
             roundCorrect += 1
             roundTimes.append(seconds)
         }
-        if let i = roundItems.firstIndex(where: { $0.id == id }) {
+        let unit = ex.unitID
+        if let i = roundItems.firstIndex(where: { $0.id == unit }) {
             if !correct { roundItems[i].clean = false }
         } else {
-            roundItems.append((id, correct))
+            roundItems.append((unit, correct))
         }
 
-        let outcome = Outcome(correct: correct, seconds: seconds, grade: grade, chosenID: chosenID,
-                              typed: typed, confusedWith: confusedWith, gaveUp: gaveUp)
+        let outcome = Outcome(correct: correct, seconds: seconds, grade: grade, chosenID: chosen?.id,
+                              typed: typed, confusedWith: confusedWith, gaveUp: gaveUp, noted: pair)
         phase = .feedback(outcome)
 
-        // quick correct answers move on by themselves; words always show their meaning
-        if correct && ex.kind != .wordReading && ex.kind != .dictation {
+        // quick correct answers move on by themselves; kana words always wait so their meaning can be read,
+        // and a slow word answer waits too — it's worth a second look
+        if !waitsForNext(ex, outcome) {
             let exID = ex.id
+            let delay = ex.vocab == nil ? 650 : 1100
             pending = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(650))
+                try? await Task.sleep(for: .milliseconds(delay))
                 guard let self, !Task.isCancelled, self.exercise?.id == exID else { return }
                 self.next()
             }
         }
     }
 
+    /// Whether the feedback stays until 次へ
+    func waitsForNext(_ ex: Exercise, _ o: Outcome) -> Bool {
+        !o.correct || ex.kind == .wordReading || ex.kind == .dictation || (ex.vocab != nil && o.grade == .slow)
+    }
+
     // MARK: Flow
 
-    /// 覚えた / もう知ってる on the intro card
+    /// 覚えた / もう知ってる on an intro card
     func acknowledgeIntro(alreadyKnown: Bool) {
-        guard let ex = exercise, ex.kind == .intro else { return }
-        store.introduce(ex.item.id)
-        roundNew.append(ex.item.id)
-        learning[ex.item.id] = LearnState(remaining: alreadyKnown ? 1 : 2, mistakes: 0, isNew: true,
-                                          dueStep: step + (alreadyKnown ? 1 : 2), claimedKnown: alreadyKnown)
+        guard let ex = exercise, ex.kind.isIntro else { return }
+        if let v = ex.vocab {
+            store.introduceWord(v)
+            roundNew.append(v.unitID)
+            // meaning first, then reading, then the written form, a couple of questions apart
+            for (i, d) in v.dimensions.enumerated() {
+                learning[v.key(d)] = LearnState(remaining: alreadyKnown || d != .meaning ? 1 : 2, mistakes: 0, isNew: true,
+                                                dueStep: step + (alreadyKnown ? 1 : 2) + i * 2, claimedKnown: alreadyKnown)
+            }
+        } else if let item = ex.item {
+            store.introduce(item.id)
+            roundNew.append(item.id)
+            learning[item.id] = LearnState(remaining: alreadyKnown ? 1 : 2, mistakes: 0, isNew: true,
+                                           dueStep: step + (alreadyKnown ? 1 : 2), claimedKnown: alreadyKnown)
+        }
         advance()
     }
 
@@ -327,18 +447,25 @@ final class PracticeSession: Identifiable {
         advance(skipCheckpoint: true)
     }
 
-    /// 今日はもう少し新しいかなを
+    /// 新しく覚える +5
     func allowMoreNew() {
         extraNew += 5
+        extraNewWords += 5
         advance(skipCheckpoint: true)
     }
 
-    /// 済 — already know this kana well
+    /// 済 — already know this kana / word well
     func master() {
         guard let ex = exercise else { return }
         pending?.cancel()
-        store.markMastered(ex.item.id)
-        learning[ex.item.id] = nil
+        if let v = ex.vocab {
+            if ex.kind == .wordIntro { roundNew.append(v.unitID) }
+            store.markWordMastered(v)
+            for k in v.keys { learning[k] = nil }
+        } else if let item = ex.item {
+            store.markMastered(item.id)
+            learning[item.id] = nil
+        }
         advance()
     }
 
@@ -349,7 +476,7 @@ final class PracticeSession: Identifiable {
             return
         }
         if let ex = exercise {
-            recent.append(ex.item.id)
+            recent.append(ex.unitID)
             if recent.count > 6 { recent.removeFirst() }
         }
         if let n = pickNext() {
@@ -365,11 +492,11 @@ final class PracticeSession: Identifiable {
 
     private func pickNext() -> Exercise? {
         // 1. learning steps that are due
-        if let e = learning.filter({ $0.value.dueStep <= step }).min(by: { $0.value.dueStep < $1.value.dueStep }),
-           let item = lib.item(e.key) {
-            return learningExercise(item, e.value)
+        let dueLearning = learning.filter { $0.value.dueStep <= step }.sorted { $0.value.dueStep < $1.value.dueStep }
+        for e in dueLearning {
+            if let ex = learningExercise(e.key, e.value) { return ex }
         }
-        // 2. confusion drills from the user's own mistakes
+        // 2. confusion drills from the user's own mistakes (kana, words, kanji)
         let drillGap = focus == .auto ? 5 : 2
         if step - lastDrillStep >= drillGap, let ex = confusionExercise() {
             if focus == .confusion || Double.random(in: 0...1) < (focus == .auto ? 0.4 : 0.6) {
@@ -381,29 +508,74 @@ final class PracticeSession: Identifiable {
             if let ex = confusionExercise() { lastDrillStep = step; return ex }
             return nil
         }
-        // 3. spaced reviews
-        if let id = store.dueIDs().first(where: { !gradedThisSession.contains($0) && learning[$0] == nil && !recent.suffix(3).contains($0) }),
-           let item = lib.item(id) {
-            return reviewExercise(item)
+        // 3. spaced reviews, kana and word dimensions in one queue, most overdue first
+        for id in store.dueIDs() where !gradedThisSession.contains(id) && learning[id] == nil
+            && !recent.suffix(3).contains(vocab.unit(of: id)) && !siblingSeenRecently(id) {
+            if let ex = reviewExercise(id) { return ex }
         }
-        // 4. a new kana, when not too many are in flight
-        if focus == .auto, learning.values.filter(\.isNew).count < 3,
-           store.today.learned < store.prefs.dailyNew + extraNew,
-           let item = store.nextNewItem(excluding: Set(learning.keys)) {
-            return Exercise(kind: .intro, item: item)
-        }
+        // 4. something new — a kana or a word — when not too much is in flight
+        if focus == .auto, newInFlight < 3, let ex = newExercise() { return ex }
         // 5. learning items that aren't due yet (rather than idling)
-        if let e = learning.min(by: { $0.value.dueStep < $1.value.dueStep }), let item = lib.item(e.key) {
-            return learningExercise(item, e.value)
+        for e in learning.sorted(by: { $0.value.dueStep < $1.value.dueStep }) {
+            if let ex = learningExercise(e.key, e.value) { return ex }
         }
-        // 6. extra practice on the weakest kana
-        if let id = store.weakestIDs().first(where: { !recent.contains($0) }), let item = lib.item(id) {
-            return reviewExercise(item)
+        // 6. extra practice on the weakest kana / word dimensions
+        for id in store.weakestIDs() where !recent.contains(vocab.unit(of: id)) && !siblingSeenRecently(id) {
+            if let ex = reviewExercise(id) { return ex }
         }
         return nil
     }
 
-    private func learningExercise(_ item: KanaItem, _ st: LearnState) -> Exercise {
+    private var wordsOn: Bool { store.prefs.modeVocab }
+
+    /// Distinct new kana / words still in their in-session steps
+    private var newInFlight: Int {
+        Set(learning.filter(\.value.isNew).keys.map { vocab.unit(of: $0) }).count
+    }
+
+    /// Another dimension of the same word was answered in the last 10 minutes: its answer is still on
+    /// screen in the user's head, so wait before grading this one.
+    private func siblingSeenRecently(_ id: String) -> Bool {
+        guard let (w, d) = vocab.parse(id) else { return false }
+        let since = Date.now.addingTimeInterval(-10 * 60)
+        return w.dimensions.contains { $0 != d && (store.record(w, $0)?.lastSeen ?? .distantPast) > since }
+    }
+
+    private func newExercise() -> Exercise? {
+        let kanaRoom = store.today.learned < store.prefs.dailyNew + extraNew
+        let wordRoom = wordsOn && store.today.wordsLearned < store.prefs.dailyNewWords + extraNewWords
+        let k = kanaRoom ? store.nextNewItem(excluding: Set(learning.keys)) : nil
+        let w = wordRoom ? store.nextNewWord() : nil
+        // alternate when both are waiting
+        let useWord: Bool
+        switch (k, w) {
+        case (nil, nil): return nil
+        case (_?, nil): useWord = false
+        case (nil, _?): useWord = true
+        case (_?, _?): useWord = !lastNewWasWord
+        }
+        lastNewWasWord = useWord
+        if useWord, let w { return Exercise(kind: .wordIntro, vocab: w) }
+        if let k { return Exercise(kind: .intro, item: k) }
+        return nil
+    }
+
+    private func learningExercise(_ key: String, _ st: LearnState) -> Exercise? {
+        if let item = lib.item(key) { return kanaLearningExercise(item, st) }
+        if let (w, d) = vocab.parse(key) {
+            return quiz.learning(w, d, isNew: st.isNew, mistakes: st.mistakes, remaining: st.remaining,
+                                 claimedKnown: st.claimedKnown)
+        }
+        return nil
+    }
+
+    private func reviewExercise(_ key: String) -> Exercise? {
+        if let item = lib.item(key) { return reviewExercise(item) }
+        if wordsOn, let (w, d) = vocab.parse(key) { return quiz.review(w, d) }
+        return nil
+    }
+
+    private func kanaLearningExercise(_ item: KanaItem, _ st: LearnState) -> Exercise {
         if st.claimedKnown { return Exercise(kind: .recall, item: item) }
         if st.isNew && st.mistakes == 0 && st.remaining == 1 && store.prefs.modeListening {
             return choiceExercise(.listening, item)
@@ -503,19 +675,50 @@ final class PracticeSession: Identifiable {
         return Exercise(kind: .counterpart, item: item, options: options, target: target)
     }
 
-    /// Pick an open confusion pair (weighted by how often it happened) and drill just those kana.
+    /// Pick an open confusion pair — kana, word or kanji — weighted by how often it happened, and drill it.
     private func confusionExercise() -> Exercise? {
-        let pairs = store.confusionPairs.filter { !recent.suffix(2).contains($0.a.id) && !recent.suffix(2).contains($0.b.id) }
-        guard !pairs.isEmpty else { return nil }
-        let total = pairs.reduce(0) { $0 + $1.stat.count }
-        var r = Int.random(in: 0..<max(total, 1))
-        var chosen = pairs[0]
-        for p in pairs {
-            if r < p.stat.count { chosen = p; break }
-            r -= p.stat.count
+        let avoid = recent.suffix(2)
+        var pairs: [(ids: [String], count: Int)] = store.confusions.compactMap { key, stat in
+            let ids = key.split(separator: "|").map(String.init)
+            guard ids.count == 2, stat.count > 0 else { return nil }
+            if !wordsOn, ids.contains(where: { VocabLibrary.isWordKey($0) || $0.hasPrefix("j:") }) { return nil }
+            if ids.contains(where: { avoid.contains(vocab.unit(of: $0)) }) { return nil }
+            return (ids, stat.count)
         }
-        let target = Bool.random() ? chosen.a : chosen.b
-        var set = [target, target.id == chosen.a.id ? chosen.b : chosen.a]
+        // weighted draw; a pair that can't be drilled right now (e.g. no learned word with that kanji) is skipped
+        while !pairs.isEmpty {
+            var r = Int.random(in: 0..<max(pairs.reduce(0) { $0 + $1.count }, 1))
+            var index = 0
+            for (i, p) in pairs.enumerated() {
+                if r < p.count { index = i; break }
+                r -= p.count
+            }
+            if let ex = drill(pairs[index].ids, avoiding: Array(avoid)) { return ex }
+            pairs.remove(at: index)
+        }
+        return nil
+    }
+
+    private func drill(_ ids: [String], avoiding: [String]) -> Exercise? {
+        if let a = lib.item(ids[0]), let b = lib.item(ids[1]) { return kanaDrill(a, b) }
+        if let a = vocab.parse(ids[0]), let b = vocab.parse(ids[1]), a.dimension == b.dimension {
+            // ask about a word the user has met (both, usually)
+            let known = [a.word, b.word].filter { store.record($0, a.dimension) != nil }
+            guard let target = known.randomElement() else { return nil }
+            let other = target == a.word ? b.word : a.word
+            let more = store.partners(of: target.key(a.dimension)).compactMap { vocab.parse($0)?.word }
+            return quiz.drill(target, a.dimension, against: [other] + more)
+        }
+        if ids[0].hasPrefix("j:"), ids[1].hasPrefix("j:"), let a = ids[0].last, let b = ids[1].last {
+            return quiz.kanjiDrill(a, b, avoiding: avoiding)
+        }
+        return nil
+    }
+
+    /// Drill just two kana the user mixed up (plus their other partners).
+    private func kanaDrill(_ a: KanaItem, _ b: KanaItem) -> Exercise {
+        let target = Bool.random() ? a : b
+        var set = [target, target.id == a.id ? b : a]
         for pid in store.partners(of: target.id) where set.count < 4 {
             if let p = lib.item(pid), !set.contains(p), sound(p) != sound(target) { set.append(p) }
         }

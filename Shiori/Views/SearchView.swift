@@ -6,6 +6,7 @@ struct SearchView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
     @State private var opened: KanaItem?
+    @State private var openedWord: Vocab?
 
     private var lib: KanaLibrary { .shared }
 
@@ -32,8 +33,9 @@ struct SearchView: View {
                     }
                 } else {
                     let kana = kanaResults(q)
-                    let words = wordResults(q)
-                    if kana.isEmpty && words.isEmpty {
+                    let vocab = vocabResults(q)
+                    let words = wordResults(q, excluding: Set(VocabLibrary.shared.words.map(\.reading)))
+                    if kana.isEmpty && words.isEmpty && vocab.isEmpty {
                         ContentUnavailableView.search(text: app.searchQuery)
                             .listRowBackground(Color.clear)
                     }
@@ -46,8 +48,17 @@ struct SearchView: View {
                             }
                         }
                     }
+                    if !vocab.isEmpty {
+                        Section("単語帳") {
+                            ForEach(vocab) { w in
+                                Button { openedWord = w } label: { VocabRow(word: w) }
+                                    .buttonStyle(.plain)
+                                    .listRowBackground(Color.clear)
+                            }
+                        }
+                    }
                     if !words.isEmpty {
-                        Section("単語") {
+                        Section("例語") {
                             ForEach(words) { w in
                                 Button { Speaker.shared.speak(w.w) } label: { WordRow(word: w) }
                                     .buttonStyle(.plain)
@@ -64,6 +75,7 @@ struct SearchView: View {
             .navigationTitle("検索")
         }
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
+        .sheet(item: $openedWord) { WordDetailSheet(word: $0).themed().environment(store) }
     }
 
     private func icon(_ g: KanaGroup) -> String {
@@ -89,10 +101,22 @@ struct SearchView: View {
         .map { $0 }
     }
 
-    private func wordResults(_ q: String) -> [WordEntry] {
+    private func vocabResults(_ q: String) -> [Vocab] {
+        let n = Romaji.normalize(q)
+        let hira = Romaji.toHiragana(q)
+        return VocabLibrary.shared.words.filter { w in
+            w.written.contains(q) || w.reading.hasPrefix(hira) || w.meaning.contains(q)
+                || Romaji.normalize(w.romaji).hasPrefix(n)
+        }
+        .prefix(40)
+        .map { $0 }
+    }
+
+    private func wordResults(_ q: String, excluding: Set<String>) -> [WordEntry] {
         let n = Romaji.normalize(q)
         return lib.words.filter { w in
-            w.w.contains(q) || w.s.lowercased().contains(q) || w.m.contains(q) || Romaji.normalize(w.romaji).hasPrefix(n)
+            !excluding.contains(w.w)
+                && (w.w.contains(q) || w.s.lowercased().contains(q) || w.m.contains(q) || Romaji.normalize(w.romaji).hasPrefix(n))
         }
         .prefix(40)
         .map { $0 }

@@ -16,11 +16,14 @@ struct SettingsView: View {
                 Picker("1日の新しいかな", selection: $store.prefs.dailyNew) {
                     ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0)個").tag($0) }
                 }
+                Picker("1日の新しい単語", selection: $store.prefs.dailyNewWords) {
+                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0)語").tag($0) }
+                }
                 Toggle("自動で発音", isOn: $store.prefs.autoPlay)
             } header: {
                 Text("学習")
             } footer: {
-                Text("次に何を練習するかは、記憶の状態から自動で決まります。復習・新しいかな・まちがえやすいかな・単語の読みが混ざって出題されます。")
+                Text("次に何を練習するかは、記憶の状態から自動で決まります。復習・新しいかな・新しい単語・まちがえやすい組み合わせが混ざって出題されます。")
             }
 
             Section {
@@ -29,10 +32,11 @@ struct SettingsView: View {
                 Toggle("単語を読む", isOn: $store.prefs.modeWords)
                 Toggle("単語の聞き取り", isOn: $store.prefs.modeDictation)
                 Toggle("ひらがな ↔ カタカナ", isOn: $store.prefs.modeCounterpart)
+                Toggle("単語帳（JLPT N5）", isOn: $store.prefs.modeVocab)
             } header: {
                 Text("出題形式")
             } footer: {
-                Text("「かな → 読み」「読みを入力」「まちがえやすいかな」は常に出題されます。")
+                Text("「かな → 読み」「読みを入力」「まちがえやすいかな」は常に出題されます。単語帳は、読みのかなを覚えた単語から字形・読み・意味の3つに分けて出題されます。")
             }
 
             Section("かなのフォント") {

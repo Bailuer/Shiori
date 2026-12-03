@@ -89,12 +89,12 @@ struct HomeView: View {
         }
     }
 
-    /// Apple Music–style scrubber for today: kana finished today vs. what is still waiting
-    /// (due reviews + today's new kana).
+    /// Apple Music–style scrubber for today: kana and word dimensions finished today vs. what is
+    /// still waiting (due reviews + today's new kana + the dimensions of today's new words).
     private var todayProgress: some View {
-        let due = Set(store.dueIDs())
+        let due = Set(store.dueIDs().filter { store.prefs.modeVocab || !VocabLibrary.isWordKey($0) })
         let done = store.records.filter { Calendar.current.isDateInToday($0.value.lastSeen) && !due.contains($0.key) }.count
-        let left = due.count + store.newAvailableToday
+        let left = due.count + store.newAvailableToday + store.newWordRecordsToday
         let total = done + left
         let value = total == 0 ? 1 : Double(done) / Double(total)
         return VStack(spacing: 7) {

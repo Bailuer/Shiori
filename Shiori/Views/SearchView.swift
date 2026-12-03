@@ -3,8 +3,8 @@ import SwiftUI
 /// Search kana by romaji or kana, and example words by kana, kanji or meaning.
 struct SearchView: View {
     @Environment(StudyStore.self) private var store
+    @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
-    @State private var query = ""
     @State private var opened: KanaItem?
 
     private var lib: KanaLibrary { .shared }
@@ -12,7 +12,9 @@ struct SearchView: View {
     var body: some View {
         NavigationStack {
             List {
-                let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+                // the search field is in the bottom bar (ShioriBar)
+                // spaces dropped: the Pinyin keyboard inserts them while composing ("sa sa")
+                let q = app.searchQuery.lowercased().filter { !$0.isWhitespace }
                 if q.isEmpty {
                     Section {
                         ForEach(KanaGroup.allCases, id: \.self) { g in
@@ -32,7 +34,7 @@ struct SearchView: View {
                     let kana = kanaResults(q)
                     let words = wordResults(q)
                     if kana.isEmpty && words.isEmpty {
-                        ContentUnavailableView.search(text: query)
+                        ContentUnavailableView.search(text: app.searchQuery)
                             .listRowBackground(Color.clear)
                     }
                     if !kana.isEmpty {
@@ -58,8 +60,8 @@ struct SearchView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("検索")
-            .searchable(text: $query, prompt: "ローマ字・かな・単語・意味")
         }
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
     }

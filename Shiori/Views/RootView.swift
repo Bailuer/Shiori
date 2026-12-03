@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Apple Music–style shell: floating Liquid Glass tab bar with a separate search button.
+/// App shell: the four screens, with one merged Liquid Glass bar at the bottom (see `ShioriBar`).
+/// Screens stay alive while hidden, so each keeps its scroll position and navigation.
 struct RootView: View {
     @Environment(StudyStore.self) private var store
     @Environment(PhotoStore.self) private var photos
@@ -8,22 +9,13 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var app = app
-        TabView(selection: $app.tab) {
-            Tab("ホーム", systemImage: "house.fill", value: AppTab.home) {
-                HomeView()
-            }
-            Tab("五十音", systemImage: "square.grid.3x3.fill", value: AppTab.kana) {
-                KanaMapView()
-            }
-            Tab("ライブラリ", systemImage: "books.vertical.fill", value: AppTab.library) {
-                LibraryView()
-            }
-            Tab(value: AppTab.search, role: .search) {
-                SearchView()
-            }
+        ZStack {
+            screen(.home) { HomeView() }
+            screen(.kana) { KanaMapView() }
+            screen(.library) { LibraryView() }
+            screen(.search) { SearchView() }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewSearchActivation(.searchTabSelection)
+        .safeAreaBar(edge: .bottom) { ShioriBar() }
         .fullScreenCover(item: $app.session) { s in
             PracticeView(session: s)
                 .themed()
@@ -39,5 +31,14 @@ struct RootView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+    }
+
+    private func screen(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
+        let shown = app.tab == tab
+        return content()
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
+            .animation(.easeInOut(duration: 0.18), value: shown)
     }
 }

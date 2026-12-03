@@ -32,6 +32,11 @@ enum AppTab: Hashable { case home, kana, library, search }
 @Observable
 final class AppModel {
     var tab: AppTab = .home
+    /// Tab to return to when leaving search
+    var lastTab: AppTab = .home
+    /// On home the tabs are folded into one circle; tapping it expands them in place of 学習を始める
+    var tabsExpanded = false
+    var searchQuery = ""
     var session: PracticeSession?
     var toast: String?
     @ObservationIgnored private var toastTask: Task<Void, Never>?

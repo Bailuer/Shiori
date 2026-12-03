@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Full-bleed Unsplash photo (swipe left/right to change it), laid out like an Apple Music album page:
-/// big title, subtitle, one capsule Play button flanked by two circles.
+/// Full-bleed Unsplash photo (swipe left/right to change it), laid out like an Apple Music album page.
+/// The 学習を始める button lives in the bottom bar (`ShioriBar`).
 struct HomeView: View {
     @Environment(StudyStore.self) private var store
     @Environment(PhotoStore.self) private var photos
@@ -84,53 +84,8 @@ struct HomeView: View {
 
             todayProgress
 
-            controls
-                .padding(.top, 4)
-
             credit
-        }
-    }
-
-    private var controls: some View {
-        GlassEffectContainer(spacing: 16) {
-            HStack(spacing: 16) {
-                Button {
-                    app.start(.weak, store: store)
-                } label: {
-                    Image(systemName: "scope")
-                        .font(.system(size: 21, weight: .semibold))
-                        .frame(width: 58, height: 58)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel("弱点ドリル")
-
-                Button {
-                    app.start(.auto, store: store)
-                } label: {
-                    Label("学習を始める", systemImage: "play.fill")
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 58)
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
-
-                Button {
-                    withAnimation(.smooth(duration: 0.75)) { page = (page ?? 0) + 1 }
-                } label: {
-                    Image(systemName: "shuffle")
-                        .font(.system(size: 20, weight: .semibold))
-                        .frame(width: 58, height: 58)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel("写真を変える")
-            }
+                .padding(.top, 2)
         }
     }
 

@@ -26,6 +26,10 @@ final class PhotoStore {
     private(set) var thumb: UIImage?
     private(set) var status: String?
     private(set) var fetching = false
+    /// Every photo the home screen can page through: fetched first, then bundled.
+    private(set) var all: [ShioriPhoto] = []
+
+    var currentIndex: Int { all.firstIndex(of: current) ?? 0 }
 
     var hasAPIKey: Bool { accessKey != nil }
     var fetchedCount: Int { state.fetched.count }
@@ -35,6 +39,12 @@ final class PhotoStore {
     @ObservationIgnored private var state: SavedState
     @ObservationIgnored private let bundled: [ShioriPhoto]
     @ObservationIgnored private let http: URLSession
+    /// Decoded full-screen images (~20MB each), so swiping back and forth stays smooth.
+    @ObservationIgnored private let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 4
+        return c
+    }()
 
     private struct SavedState: Codable {
         var fetched: [ShioriPhoto] = []
@@ -49,7 +59,6 @@ final class PhotoStore {
         "japan sea", "japan train", "japan street", "japanese garden",
     ]
 
-    private var pool: [ShioriPhoto] { state.fetched + bundled }
 
     init() {
         let raw = (Bundle.main.object(forInfoDictionaryKey: "UnsplashAccessKey") as? String ?? "")
@@ -75,6 +84,7 @@ final class PhotoStore {
         http = URLSession(configuration: config)
 
         current = bundled.first ?? ShioriPhoto(id: "", author: "", username: "", location: nil)
+        all = state.fetched + bundled
         current = pick()
         Task {
             await loadImage()
@@ -84,20 +94,27 @@ final class PhotoStore {
 
     // MARK: Rotation
 
-    /// A new photo each day; `shuffle()` moves along the rotation.
+    /// A new photo each day; swiping on the home screen moves along the rotation.
     private func pick() -> ShioriPhoto {
-        let list = pool
-        guard !list.isEmpty else { return current }
-        let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
-        return list[(day + state.offset) % list.count]
+        guard !all.isEmpty else { return current }
+        return all[(Self.day + state.offset) % all.count]
     }
 
-    func shuffle() {
-        state.offset += 1
+    private static var day: Int { Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0 }
+
+    /// Show the photo at `index` (wraps around) and remember it as today's choice.
+    func select(_ index: Int) {
+        let n = all.count
+        guard n > 0 else { return }
+        let i = (index % n + n) % n
+        guard all[i] != current else { return }
+        state.offset = ((i - Self.day) % n + n) % n
         persist()
-        current = pick()
+        current = all[i]
         Task { await loadImage() }
     }
+
+    private func currentIndexOf(_ photo: ShioriPhoto) -> Int { all.firstIndex(of: photo) ?? 0 }
 
     private func persist() {
         if let data = try? JSONEncoder.iso.encode(state) { try? data.write(to: stateURL, options: .atomic) }
@@ -105,28 +122,28 @@ final class PhotoStore {
 
     // MARK: Images
 
-    func loadImage() async {
-        let photo = current
+    /// Full-screen image for a photo: bundled file, or the hotlinked Unsplash URL (disk-cached by URLCache).
+    func image(for photo: ShioriPhoto) async -> UIImage? {
+        if let hit = cache.object(forKey: photo.id as NSString) { return hit }
         var img: UIImage?
         if let remote = photo.remote {
-            if let (data, _) = try? await http.data(from: remote) { img = UIImage(data: data) }
+            if let r = try? await http.data(from: remote) { img = UIImage(data: r.0) }
         } else if let url = Bundle.main.url(forResource: photo.id, withExtension: "jpg") {
             img = UIImage(contentsOfFile: url.path)
         }
-        guard photo == current else { return }
-        guard let img else {
-            // remote photo unavailable (offline) — fall back to a bundled one
-            if photo.remote != nil, let fallback = bundled.first {
-                current = fallback
-                await loadImage()
-            }
-            return
-        }
+        guard let img else { return nil }
         let prepared = await img.byPreparingForDisplay() ?? img
+        cache.setObject(prepared, forKey: photo.id as NSString)
+        return prepared
+    }
+
+    func loadImage() async {
+        let photo = current
+        guard let img = await image(for: photo) else { return }
         let small = await img.byPreparingThumbnail(ofSize: CGSize(width: 54, height: 117))
         guard photo == current else { return }
-        image = prepared
-        thumb = small ?? prepared
+        image = img
+        thumb = small ?? img
         reportUse(photo)
     }
 
@@ -194,11 +211,15 @@ final class PhotoStore {
             state.fetched = (photos + state.fetched).filter { seen.insert($0.id).inserted }.prefix(45).map { $0 }
             state.lastFetch = .now
             status = nil
-            persist()
+            let shown = current
+            all = state.fetched + bundled
             if force, let first = photos.first {
-                current = first
-                await loadImage()
+                select(all.firstIndex(of: first) ?? 0)
+            } else {
+                // keep showing the same photo even though the list grew
+                state.offset = ((currentIndexOf(shown) - Self.day) % all.count + all.count) % all.count
             }
+            persist()
         } catch {
             status = "写真を取得できませんでした"
         }

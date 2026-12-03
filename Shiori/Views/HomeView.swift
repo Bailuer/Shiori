@@ -1,24 +1,27 @@
 import SwiftUI
 
-/// Full-bleed Unsplash photo, laid out like an Apple Music album page:
+/// Full-bleed Unsplash photo (swipe left/right to change it), laid out like an Apple Music album page:
 /// big title, subtitle, one capsule Play button flanked by two circles.
 struct HomeView: View {
     @Environment(StudyStore.self) private var store
     @Environment(PhotoStore.self) private var photos
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
+    @State private var page: Int?
 
     var body: some View {
-        ZStack {
-            PhotoBackdrop()
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                Spacer(minLength: 0)
-                hero
-            }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 18)
-            .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Spacer(minLength: 0)
+            hero
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, 18)
+        .foregroundStyle(.white)
+        .background {
+            // in the background so the full-screen pager doesn't change the layout
+            PhotoPager(page: $page)
+            PhotoScrim()
         }
     }
 
@@ -118,7 +121,7 @@ struct HomeView: View {
                 .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
 
                 Button {
-                    withAnimation(.smooth) { photos.shuffle() }
+                    withAnimation(.smooth) { page = (page ?? 0) + 1 }
                 } label: {
                     Image(systemName: "shuffle")
                         .font(.system(size: 20, weight: .semibold))
@@ -158,40 +161,88 @@ struct HomeView: View {
             .foregroundStyle(.white.opacity(0.7))
             .tint(.white.opacity(0.9))
             .frame(maxWidth: .infinity)
+            .contentTransition(.opacity)
+            .animation(.smooth, value: p.id)
     }
 }
 
-/// The photo behind the home screen, with gradients so white text stays readable.
-struct PhotoBackdrop: View {
+/// The photos behind the home screen. Swipe left/right to page through them;
+/// the list repeats so there is no end in either direction.
+struct PhotoPager: View {
+    @Binding var page: Int?
+    @Environment(PhotoStore.self) private var photos
+    private static let copies = 200
+
+    var body: some View {
+        let list = photos.all
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(0..<(list.count * Self.copies), id: \.self) { i in
+                    PhotoPage(photo: list[i % list.count])
+                        .containerRelativeFrame([.horizontal, .vertical])
+                        .clipped()
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: $page)
+        .scrollEdgeEffectHidden(true, for: .all)
+        .ignoresSafeArea()
+        .background(.black)
+        .onAppear { if page == nil { page = start(list) } }
+        .onChange(of: page) { _, p in
+            if let p, !list.isEmpty { photos.select(p % list.count) }
+        }
+        .onChange(of: list.count) { page = start(photos.all) }
+        .onChange(of: photos.current) { _, shown in
+            // e.g. "新しい写真を取得" jumped to a new photo
+            if let p = page, !list.isEmpty, list[p % list.count] != shown { page = start(list) }
+        }
+    }
+
+    private func start(_ list: [ShioriPhoto]) -> Int {
+        list.count * Self.copies / 2 + photos.currentIndex
+    }
+}
+
+private struct PhotoPage: View {
+    let photo: ShioriPhoto
     @Environment(PhotoStore.self) private var photos
     @Environment(\.theme) private var theme
+    @State private var image: UIImage?
 
     var body: some View {
         Color.black
             .overlay {
-                if let img = photos.image {
-                    Image(uiImage: img)
+                if let image {
+                    Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                         .transition(.opacity)
-                        .id(photos.current.id)
                 } else {
                     ThemeBackground(theme: theme, showDunes: false, showMoon: false)
                 }
             }
-            .overlay {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 220)
-                    Spacer()
-                    LinearGradient(colors: [.clear, .black.opacity(0.35), .black.opacity(0.7)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: 520)
-                }
-            }
-            .clipped()
-            .ignoresSafeArea()
-            .animation(.smooth(duration: 0.6), value: photos.current.id)
+            .animation(.easeOut(duration: 0.3), value: image != nil)
+            .task(id: photo.id) { image = await photos.image(for: photo) }
+    }
+}
+
+/// Gradients over the photo so the white text stays readable. Doesn't take touches.
+struct PhotoScrim: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 220)
+            Spacer()
+            LinearGradient(colors: [.clear, .black.opacity(0.35), .black.opacity(0.7)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 520)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 

@@ -1,0 +1,166 @@
+import SwiftUI
+
+/// Search kana by romaji or kana, and example words by kana, kanji or meaning.
+struct SearchView: View {
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+    @State private var query = ""
+    @State private var opened: KanaItem?
+
+    private var lib: KanaLibrary { .shared }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+                if q.isEmpty {
+                    Section {
+                        ForEach(KanaGroup.allCases, id: \.self) { g in
+                            NavigationLink {
+                                GroupListView(group: g)
+                            } label: {
+                                Label(g.label, systemImage: icon(g))
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(theme.ink)
+                            }
+                            .listRowBackground(Color.clear)
+                        }
+                    } header: {
+                        Text("カテゴリ")
+                    }
+                } else {
+                    let kana = kanaResults(q)
+                    let words = wordResults(q)
+                    if kana.isEmpty && words.isEmpty {
+                        ContentUnavailableView.search(text: query)
+                            .listRowBackground(Color.clear)
+                    }
+                    if !kana.isEmpty {
+                        Section("かな") {
+                            ForEach(kana) { item in
+                                Button { opened = item } label: { KanaRow(item: item) }
+                                    .buttonStyle(.plain)
+                                    .listRowBackground(Color.clear)
+                            }
+                        }
+                    }
+                    if !words.isEmpty {
+                        Section("単語") {
+                            ForEach(words) { w in
+                                Button { Speaker.shared.speak(w.w) } label: { WordRow(word: w) }
+                                    .buttonStyle(.plain)
+                                    .listRowBackground(Color.clear)
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
+            .navigationTitle("検索")
+            .searchable(text: $query, prompt: "ローマ字・かな・単語・意味")
+        }
+        .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
+    }
+
+    private func icon(_ g: KanaGroup) -> String {
+        switch g {
+        case .seion: "a.circle"
+        case .dakuon: "circle.circle"
+        case .handakuon: "circle.dotted"
+        case .yoon: "textformat.size.smaller"
+        case .special: "sparkles"
+        }
+    }
+
+    private func kanaResults(_ q: String) -> [KanaItem] {
+        let hira = Romaji.toHiragana(q)
+        return lib.items.filter { i in
+            i.romaji.hasPrefix(q) || i.alts.contains(q) || i.kana == q || Romaji.toHiragana(i.kana) == hira
+        }
+        .sorted { a, b in
+            let ea = a.romaji == q || a.kana == q, eb = b.romaji == q || b.kana == q
+            return ea != eb ? ea : a.order < b.order
+        }
+        .prefix(24)
+        .map { $0 }
+    }
+
+    private func wordResults(_ q: String) -> [WordEntry] {
+        let n = Romaji.normalize(q)
+        return lib.words.filter { w in
+            w.w.contains(q) || w.s.lowercased().contains(q) || w.m.contains(q) || Romaji.normalize(w.romaji).hasPrefix(n)
+        }
+        .prefix(40)
+        .map { $0 }
+    }
+}
+
+struct KanaRow: View {
+    let item: KanaItem
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 14) {
+            HeatCell(item: item, height: 52).frame(width: 52)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.romaji).font(.system(size: 18, weight: .medium))
+                Text("\(item.script.label) · \(item.row) · \(store.proficiency(item.id).label)")
+                    .font(.system(size: 13))
+                    .foregroundStyle(theme.secondaryInk)
+            }
+            Spacer()
+        }
+        .foregroundStyle(theme.ink)
+        .contentShape(.rect)
+    }
+}
+
+struct WordRow: View {
+    let word: WordEntry
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(word.w).font(KanaFont.font(store.prefs.fontStyle, size: 21, bold: false))
+                    if let s = word.written {
+                        Text(s).font(.system(size: 15)).foregroundStyle(theme.secondaryInk)
+                    }
+                }
+                Text(word.romaji).font(.system(size: 12, design: .rounded)).foregroundStyle(theme.secondaryInk)
+            }
+            Spacer(minLength: 8)
+            Text(word.m).font(.system(size: 15)).multilineTextAlignment(.trailing)
+            Image(systemName: "speaker.wave.2").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+        }
+        .foregroundStyle(theme.ink)
+        .contentShape(.rect)
+    }
+}
+
+struct GroupListView: View {
+    let group: KanaGroup
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+    @State private var opened: KanaItem?
+
+    var body: some View {
+        List {
+            ForEach(KanaLibrary.shared.items.filter { $0.group == group }) { item in
+                Button { opened = item } label: { KanaRow(item: item) }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
+        .navigationTitle(group.label)
+        .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
+    }
+}

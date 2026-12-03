@@ -121,7 +121,7 @@ struct HomeView: View {
                 .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
 
                 Button {
-                    withAnimation(.smooth) { page = (page ?? 0) + 1 }
+                    withAnimation(.smooth(duration: 0.75)) { page = (page ?? 0) + 1 }
                 } label: {
                     Image(systemName: "shuffle")
                         .font(.system(size: 20, weight: .semibold))
@@ -171,6 +171,7 @@ struct HomeView: View {
 struct PhotoPager: View {
     @Binding var page: Int?
     @Environment(PhotoStore.self) private var photos
+    @State private var width: CGFloat = 402
     private static let copies = 200
 
     var body: some View {
@@ -178,9 +179,11 @@ struct PhotoPager: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(0..<(list.count * Self.copies), id: \.self) { i in
-                    PhotoPage(photo: list[i % list.count])
+                    let photo = list[i % list.count]
+                    PhotoPage(photo: photo, initial: photos.cachedImage(for: photo))
                         .containerRelativeFrame([.horizontal, .vertical])
                         .clipped()
+                        .overlay(alignment: .leading) { EdgeShadow(viewWidth: width) }
                 }
             }
             .scrollTargetLayout()
@@ -191,6 +194,7 @@ struct PhotoPager: View {
         .scrollEdgeEffectHidden(true, for: .all)
         .ignoresSafeArea()
         .background(.black)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onAppear { if page == nil { page = start(list) } }
         .onChange(of: page) { _, p in
             if let p, !list.isEmpty { photos.select(p % list.count) }
@@ -207,11 +211,17 @@ struct PhotoPager: View {
     }
 }
 
+/// One photo. Like a navigation push: the photo on the right always follows the finger, while the
+/// one on the left drifts at 30% speed (parallax) and dims, as if it sits underneath.
 private struct PhotoPage: View {
     let photo: ShioriPhoto
     @Environment(PhotoStore.self) private var photos
-    @Environment(\.theme) private var theme
     @State private var image: UIImage?
+
+    init(photo: ShioriPhoto, initial: UIImage?) {
+        self.photo = photo
+        _image = State(initialValue: initial)
+    }
 
     var body: some View {
         Color.black
@@ -221,12 +231,37 @@ private struct PhotoPage: View {
                         .resizable()
                         .scaledToFill()
                         .transition(.opacity)
-                } else {
-                    ThemeBackground(theme: theme, showDunes: false, showMoon: false)
                 }
             }
-            .animation(.easeOut(duration: 0.3), value: image != nil)
-            .task(id: photo.id) { image = await photos.image(for: photo) }
+            .animation(.easeOut(duration: 0.35), value: image != nil)
+            .visualEffect { content, proxy in
+                let x = proxy.frame(in: .scrollView(axis: .horizontal)).minX
+                let under = min(max(-x / max(proxy.size.width, 1), 0), 1)
+                return content
+                    .offset(x: max(-x, 0) * 0.7)
+                    .brightness(-under * 0.3)
+            }
+            .task(id: photo.id) {
+                if image == nil { image = await photos.image(for: photo) }
+            }
+    }
+}
+
+/// Soft shadow just left of a page, cast on the photo underneath while this one slides over it.
+/// Fades in only once the page has moved onto the screen.
+private struct EdgeShadow: View {
+    let viewWidth: CGFloat
+    private static let size: CGFloat = 44
+
+    var body: some View {
+        LinearGradient(colors: [.clear, .black.opacity(0.32)], startPoint: .leading, endPoint: .trailing)
+            .frame(width: Self.size)
+            .visualEffect { [viewWidth] content, proxy in
+                let pageX = proxy.frame(in: .scrollView(axis: .horizontal)).minX
+                return content.opacity(min(max((viewWidth - pageX) / 80, 0), 1))
+            }
+            .offset(x: -Self.size)
+            .allowsHitTesting(false)
     }
 }
 

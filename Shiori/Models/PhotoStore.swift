@@ -42,7 +42,7 @@ final class PhotoStore {
     /// Decoded full-screen images (~20MB each), so swiping back and forth stays smooth.
     @ObservationIgnored private let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 4
+        c.countLimit = 5
         return c
     }()
 
@@ -88,6 +88,7 @@ final class PhotoStore {
         current = pick()
         Task {
             await loadImage()
+            prefetchNeighbors()
             await refreshIfNeeded()
         }
     }
@@ -112,6 +113,24 @@ final class PhotoStore {
         persist()
         current = all[i]
         Task { await loadImage() }
+        prefetchNeighbors()
+    }
+
+    /// Decode the photos on either side ahead of time so a swipe never shows an empty page.
+    private func prefetchNeighbors() {
+        let n = all.count
+        guard n > 1 else { return }
+        let i = currentIndex
+        for j in [i + 1, i - 1] {
+            let photo = all[(j % n + n) % n]
+            if cache.object(forKey: photo.id as NSString) == nil {
+                Task { _ = await image(for: photo) }
+            }
+        }
+    }
+
+    func cachedImage(for photo: ShioriPhoto) -> UIImage? {
+        cache.object(forKey: photo.id as NSString)
     }
 
     private func currentIndexOf(_ photo: ShioriPhoto) -> Int { all.firstIndex(of: photo) ?? 0 }

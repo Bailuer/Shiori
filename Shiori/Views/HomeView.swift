@@ -92,10 +92,8 @@ struct HomeView: View {
     /// Apple Music–style scrubber for today: kana and word dimensions finished today vs. what is
     /// still waiting (due reviews + today's new kana + the dimensions of today's new words).
     private var todayProgress: some View {
-        let due = Set(store.dueIDs().filter { store.prefs.modeVocab || !VocabLibrary.isWordKey($0) })
-        let done = store.records.filter { Calendar.current.isDateInToday($0.value.lastSeen) && !due.contains($0.key) }.count
-        let fresh = store.newAvailableToday + store.newWordRecordsToday
-        let left = due.count + fresh
+        let (done, due, fresh) = store.todayProgress
+        let left = due + fresh
         let total = done + left
         let value = total == 0 ? 1 : Double(done) / Double(total)
         return VStack(spacing: 7) {
@@ -111,7 +109,7 @@ struct HomeView: View {
             HStack {
                 Text("今天 \(done) 个")
                 Spacer()
-                Text(left == 0 ? "完成" : fresh == 0 ? "复习 \(due.count)" : due.isEmpty ? "新学 \(fresh)" : "复习 \(due.count)　新学 \(fresh)")
+                Text(left == 0 ? "完成" : fresh == 0 ? "复习 \(due)" : due == 0 ? "新学 \(fresh)" : "复习 \(due)　新学 \(fresh)")
             }
             .font(.system(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.72))

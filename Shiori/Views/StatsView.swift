@@ -1,8 +1,9 @@
 import Charts
 import SwiftUI
 
-/// The 统计 tab. Everything is on this one page instead of behind rows: numbers and the last week
-/// first, then how well the kana and words are known, the mix-ups, favourites and recent kana.
+/// The 统计 tab. Everything is on this one page instead of behind rows: today's rings, the last
+/// week, all-time totals, then how well the kana and words are known, the mix-ups, favourites and
+/// recent kana.
 /// Settings sit behind the gear; the kana book is picked on the home page.
 struct StatsView: View {
     @Environment(StudyStore.self) private var store
@@ -15,8 +16,9 @@ struct StatsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    overview
-                    chart
+                    todayCard
+                    week
+                    totals
                     levels
                     words
                     confusion
@@ -48,78 +50,238 @@ struct StatsView: View {
         Text(text).font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
     }
 
-    // MARK: Numbers
+    // MARK: Today
 
-    private var overview: some View {
+    private static let green = Color.hex(0x34C759)
+    private static let teal = Color.hex(0x30B0C7)
+
+    /// Fitness-style rings: today's work done (outer) and today's accuracy (inner).
+    private var todayCard: some View {
         let t = store.today
-        return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 20) {
-            GridRow {
-                stat("今天答题", "\(t.reviewed)", "题", "checkmark.circle", .orange)
-                stat("今天学习时长", "\(Int(t.seconds / 60))", "分钟", "clock", .pink)
-            }
-            GridRow {
-                stat("正确率", store.overallAccuracy.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%", "target", .green)
-                stat("平均反应时间", store.averageReaction.map { String(format: "%.1f", $0) } ?? "–", "秒", "bolt", .yellow)
-            }
-            GridRow {
-                stat("学过的假名", "\(store.totalLearned)", "个", "character.book.closed", .blue)
-                stat("学过的单词", "\(store.wordsStarted)", "个", "text.book.closed", .teal)
-            }
-            GridRow {
-                stat("熟练的单词", "\(store.wordsSettled)", "个", "checkmark.seal", .mint)
-                stat("累计学习时长", "\(Int(store.totalSeconds / 60))", "分钟", "clock.fill", .purple)
+        let (done, due, fresh) = store.todayProgress
+        let total = done + due + fresh
+        let progress = total == 0 ? 1 : Double(done) / Double(total)
+        let accuracy: Double? = t.reviewed == 0 ? nil : Double(t.correct) / Double(t.reviewed)
+        let reaction: Double? = t.rtN == 0 ? nil : t.rtSum / Double(t.rtN)
+        return VStack(alignment: .leading, spacing: 16) {
+            title("今天")
+            HStack(spacing: 24) {
+                ZStack {
+                    Ring(value: progress, color: theme.accent, lineWidth: 17)
+                    Ring(value: accuracy ?? 0, color: Self.green, lineWidth: 17)
+                        .padding(21)
+                }
+                .frame(width: 132, height: 132)
+                VStack(alignment: .leading, spacing: 12) {
+                    ringValue("完成", "\(done)", "/ \(total)", theme.accent)
+                    ringValue("正确率", accuracy.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%", Self.green)
+                    HStack(spacing: 16) {
+                        small("用时", "\(Int(t.seconds / 60))", "分钟")
+                        small("反应", reaction.map { String(format: "%.1f", $0) } ?? "–", "秒")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .contentCard(theme)
     }
 
-    private func stat(_ title: String, _ value: String, _ unit: String, _ icon: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: icon)
-                .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(theme.ink)
-                .labelStyle(TintedIconLabel(color: color))
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.system(size: 34, weight: .regular, design: .rounded))
-                Text(unit).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+    private func ringValue(_ label: String, _ value: String, _ unit: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).font(.system(size: 28, weight: .semibold, design: .rounded)).foregroundStyle(color)
+                Text(unit).font(.system(size: 13, design: .rounded)).foregroundStyle(theme.secondaryInk)
             }
-            .foregroundStyle(theme.ink)
-            .padding(.leading, 28)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
-    private var chart: some View {
+    private func small(_ label: String, _ value: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).font(.system(size: 17, weight: .medium, design: .rounded)).foregroundStyle(theme.ink)
+                Text(unit).font(.system(size: 11)).foregroundStyle(theme.secondaryInk)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Last 7 days
+
+    private var week: some View {
         let data = store.lastDays(7)
-        return VStack(alignment: .leading, spacing: 12) {
-            title("最近 7 天")
+        let answers = data.reduce(0) { $0 + $1.stat.reviewed }
+        let correct = data.reduce(0) { $0 + $1.stat.correct }
+        let minutes = Int(data.reduce(0) { $0 + $1.stat.seconds } / 60)
+        let activeDays = data.filter { $0.stat.reviewed > 0 }.count
+        let average = activeDays == 0 ? 0 : Double(answers) / Double(activeDays)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                title("最近 7 天")
+                Spacer()
+                Text("学了 \(activeDays) 天").font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+            }
+            HStack(spacing: 0) {
+                small("答题", "\(answers)", "题")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                small("正确率", answers == 0 ? "–" : "\(Int((Double(correct) / Double(answers) * 100).rounded()))", "%")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                small("用时", "\(minutes)", "分钟")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Chart {
                 ForEach(data, id: \.date) { d in
-                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("数量", d.stat.correct))
-                        .foregroundStyle(by: .value("类型", "答对"))
-                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("数量", d.stat.reviewed - d.stat.correct))
-                        .foregroundStyle(by: .value("类型", "答错"))
+                    // all answers as a pale bar, the correct ones drawn over it from the bottom
+                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("题数", d.stat.reviewed),
+                            width: .ratio(0.5), stacking: .unstacked)
+                        .foregroundStyle(theme.accent.opacity(0.22))
+                        .clipShape(.rect(cornerRadius: 6))
+                        .annotation(position: .top, spacing: 3) {
+                            if d.stat.reviewed > 0 {
+                                Text("\(d.stat.reviewed)")
+                                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                                    .foregroundStyle(theme.secondaryInk)
+                            }
+                        }
+                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("题数", d.stat.correct),
+                            width: .ratio(0.5), stacking: .unstacked)
+                        .foregroundStyle(theme.accent.gradient)
+                        .clipShape(.rect(cornerRadius: 6))
+                }
+                if average > 0 {
+                    RuleMark(y: .value("平均", average))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                        .foregroundStyle(theme.ink.opacity(0.3))
                 }
             }
-            .chartForegroundStyleScale(["答对": theme.accent, "答错": theme.accent.opacity(0.3)])
             .chartXAxis {
-                AxisMarks(values: .stride(by: .day)) { _ in
-                    AxisValueLabel(format: .dateTime.weekday(.narrow))
+                AxisMarks(values: .stride(by: .day)) { v in
+                    AxisValueLabel {
+                        if let d = v.as(Date.self) {
+                            Text(Calendar.current.isDateInToday(d) ? "今天" : d.formatted(.dateTime.weekday(.narrow)))
+                                .font(.system(size: 11))
+                        }
+                    }
                 }
             }
-            .frame(height: 150)
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
+                    AxisGridLine().foregroundStyle(theme.ink.opacity(0.08))
+                    AxisValueLabel().font(.system(size: 10))
+                }
+            }
+            .frame(height: 160)
+            HStack(spacing: 14) {
+                legendDot(theme.accent, "答对")
+                legendDot(theme.accent.opacity(0.22), "答错")
+                if average > 0 {
+                    HStack(spacing: 5) {
+                        Rectangle().fill(theme.ink.opacity(0.3)).frame(width: 12, height: 1.5)
+                        Text("每天平均").font(.system(size: 11)).foregroundStyle(theme.secondaryInk)
+                    }
+                }
+            }
         }
         .contentCard(theme)
+    }
+
+    private func legendDot(_ color: Color, _ label: String) -> some View {
+        HStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 10, height: 10)
+            Text(label).font(.system(size: 11)).foregroundStyle(theme.secondaryInk)
+        }
+    }
+
+    // MARK: All time
+
+    private var totals: some View {
+        let kanaTotal = KanaLibrary.shared.items.count
+        let wordTotal = VocabLibrary.shared.words.count
+        return VStack(alignment: .leading, spacing: 16) {
+            title("累计")
+            HStack(spacing: 0) {
+                gauge("假名", store.totalLearned, of: kanaTotal, theme.accent)
+                gauge("单词", store.wordsStarted, of: wordTotal, Self.teal)
+                gauge("熟练单词", store.wordsSettled, of: wordTotal, Self.green)
+            }
+            Rectangle().fill(theme.ink.opacity(0.08)).frame(height: 0.7)
+            HStack(spacing: 0) {
+                small("正确率", store.overallAccuracy.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                small("平均反应", store.averageReaction.map { String(format: "%.1f", $0) } ?? "–", "秒")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                small("学习时长", "\(Int(store.totalSeconds / 60))", "分钟")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .contentCard(theme)
+    }
+
+    private func gauge(_ label: String, _ n: Int, of total: Int, _ color: Color) -> some View {
+        let value = total == 0 ? 0 : Double(n) / Double(total)
+        return VStack(spacing: 8) {
+            Ring(value: value, color: color, lineWidth: 8)
+                .frame(width: 70, height: 70)
+                .overlay {
+                    Text("\(Int((value * 100).rounded()))%")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(theme.ink)
+                }
+            VStack(spacing: 1) {
+                Text(label).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+                Text("\(n) / \(total)").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(theme.ink)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Kana and words
 
+    /// Donut of the current kana book by level, with the counts beside it.
     private var levels: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            title("假名掌握程度（\(store.book.title)）")
-            HeatLegend(items: store.bookItems)
-                .padding(-14)
-            Text("阶段：初识 → 辨认（选择）→ 回忆（输入）→ 阅读（单词）")
+        let items = store.bookItems
+        let counts = Proficiency.allCases.map { (level: $0, n: store.count($0, in: items)) }
+        let started = items.count - store.count(.new, in: items)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                title("假名掌握程度")
+                Spacer()
+                Text(store.book.title).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+            }
+            HStack(spacing: 22) {
+                // strongest first, so the coloured part runs clockwise from the top and 未学习 closes the ring
+                Chart(counts.reversed().filter { $0.n > 0 }, id: \.level) { c in
+                    SectorMark(angle: .value("数量", c.n), innerRadius: .ratio(0.66), angularInset: 1)
+                        .cornerRadius(4)
+                        .foregroundStyle(c.level == .new ? theme.ink.opacity(0.08) : heatColor(c.level, theme))
+                }
+                .chartLegend(.hidden)
+                .frame(width: 132, height: 132)
+                .overlay {
+                    VStack(spacing: 0) {
+                        Text("\(started)").font(.system(size: 26, weight: .semibold, design: .rounded))
+                        Text("/ \(items.count)").font(.system(size: 12, design: .rounded)).foregroundStyle(theme.secondaryInk)
+                    }
+                    .foregroundStyle(theme.ink)
+                }
+                VStack(spacing: 6) {
+                    ForEach(counts.reversed(), id: \.level) { c in
+                        HStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(c.level == .new ? theme.ink.opacity(0.12) : heatColor(c.level, theme))
+                                .frame(width: 11, height: 11)
+                            Text(c.level.label).font(.system(size: 13)).foregroundStyle(theme.ink)
+                            Spacer()
+                            Text("\(c.n)").font(.system(size: 13, weight: .medium, design: .rounded))
+                                .foregroundStyle(c.n == 0 ? theme.secondaryInk : theme.ink)
+                        }
+                    }
+                }
+            }
+            Text("根据正确率和反应时间判断，答得越快越准，等级越高。")
                 .font(.system(size: 12))
                 .foregroundStyle(theme.secondaryInk)
         }
@@ -280,17 +442,6 @@ struct StatsView: View {
     }
 }
 
-struct TintedIconLabel: LabelStyle {
-    let color: Color
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) {
-            configuration.icon.foregroundStyle(color).frame(width: 20)
-            configuration.title
-        }
-    }
-}
-
-
 /// One recorded word / kanji mix-up.
 struct WordConfusionRow: View {
     let pair: WordConfusion
@@ -339,5 +490,24 @@ struct WordConfusionRow: View {
 
     private func glyph(_ k: String) -> some View {
         Text(k).font(KanaFont.font(store.prefs.fontStyle, size: 34)).foregroundStyle(theme.ink).frame(width: 50)
+    }
+}
+
+/// One Fitness-style ring, filled clockwise from the top.
+struct Ring: View {
+    let value: Double
+    let color: Color
+    var lineWidth: CGFloat = 14
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.16), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.002, min(value, 1)))
+                .stroke(color.gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(lineWidth / 2)
+        .animation(.smooth(duration: 0.6), value: value)
     }
 }

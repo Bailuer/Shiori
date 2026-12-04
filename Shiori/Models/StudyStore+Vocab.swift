@@ -120,3 +120,15 @@ extension StudyStore {
     /// Kana + word + kanji pairs still open
     var allConfusionCount: Int { confusionPairs.count + wordConfusionPairs.count }
 }
+
+// MARK: - Today's plan
+
+extension StudyStore {
+    /// Today's work: kana and word dimensions finished today, reviews still due, and new items
+    /// still waiting (today's new kana + the dimensions of today's new words).
+    var todayProgress: (done: Int, due: Int, fresh: Int) {
+        let due = Set(dueIDs().filter { prefs.modeVocab || !VocabLibrary.isWordKey($0) })
+        let done = records.filter { Calendar.current.isDateInToday($0.value.lastSeen) && !due.contains($0.key) }.count
+        return (done, due.count, newAvailableToday + newWordRecordsToday)
+    }
+}

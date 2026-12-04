@@ -166,7 +166,7 @@ struct PracticeView: View {
         case .checkpoint:
             CheckpointView(session: session)
         case .empty:
-            EmptyPracticeView()
+            EmptyPracticeView(session: session)
         case .question, .feedback:
             if let ex = session.exercise {
                 ScrollViewReader { proxy in
@@ -266,10 +266,15 @@ struct PracticeView: View {
                 BarAction(id: "a", title: "继续", color: green, prominent: true) { session.continueAfterCheckpoint() },
             ], namespace: glass)
         case .empty:
-            GlassActionBar(actions: [
-                BarAction(id: "b", title: "回首页", color: theme.secondaryInk) { close() },
-                BarAction(id: "a", title: "再学 5 个新的", color: green, prominent: true) { session.allowMoreNew() },
-            ], namespace: glass)
+            TimelineView(.periodic(from: .now, by: 15)) { _ in
+                // a ten-minute check came due while this screen was open → carry on with it
+                let ready = (session.waitingSteps.next ?? .distantFuture) <= .now
+                GlassActionBar(actions: [
+                    BarAction(id: "b", title: "回首页", color: theme.secondaryInk) { close() },
+                    ready ? BarAction(id: "a", title: "继续", color: green, prominent: true) { session.continueAfterCheckpoint() }
+                          : BarAction(id: "a", title: "再学 5 个新的", color: green, prominent: true) { session.allowMoreNew() },
+                ], namespace: glass)
+            }
         case .feedback(let o):
             if let ex = session.exercise, session.waitsForNext(ex, o) {
                 GlassActionBar(actions: [
@@ -739,6 +744,7 @@ struct CheckpointView: View {
                     Text("告一段落").font(KanaFont.mincho(34, bold: true))
                     Text("可以继续，也可以先到这里。下一题会根据记忆状态自动安排。")
                         .font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
+                    WaitingStepsNote(session: session)
                 }
                 .foregroundStyle(theme.ink)
                 .padding(.top, 20)
@@ -804,15 +810,35 @@ struct CheckpointView: View {
 }
 
 struct EmptyPracticeView: View {
+    let session: PracticeSession
     @Environment(\.theme) private var theme
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("今天的份完成了").font(KanaFont.mincho(32, bold: true)).foregroundStyle(theme.ink)
             Text("现在没有需要复习的假名或单词，也可以再多学几个新的。")
                 .font(.system(size: 15)).foregroundStyle(theme.secondaryInk)
+            WaitingStepsNote(session: session)
         }
         .padding(.horizontal, 28)
         .padding(.top, 40)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// New and just-forgotten items are checked again about ten minutes later; say so when a run stops before then.
+struct WaitingStepsNote: View {
+    let session: PracticeSession
+    @Environment(\.theme) private var theme
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            let w = session.waitingSteps
+            if w.count > 0, let next = w.next {
+                let minutes = max(1, Int((next.timeIntervalSinceNow / 60).rounded(.up)))
+                Label(next <= .now ? "还有 \(w.count) 个可以再考一次了" : "还有 \(w.count) 个约 \(minutes) 分钟后再考一次巩固",
+                      systemImage: "clock")
+                    .font(.system(size: 14))
+                    .foregroundStyle(theme.accent)
+            }
+        }
     }
 }

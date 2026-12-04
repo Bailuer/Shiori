@@ -203,13 +203,22 @@ final class PracticeSession: Identifiable {
 
     var roundSize: Int { store.prefs.roundSize }
 
+    /// In-session learning steps, timed like Anki / FSRS: a check about a minute after the intro, then
+    /// another about ten minutes later. Asking again right away only tests short-term memory.
+    private static let learnSteps: [TimeInterval] = [60, 600]
+    /// A review that was forgotten: the answer is shown, then checked again about ten minutes later.
+    private static let relearnSteps: [TimeInterval] = [600]
+
     private struct LearnState {
-        var remaining: Int
-        var mistakes: Int
+        var steps: [TimeInterval]
+        var step = 0
+        var mistakes = 0
         var isNew: Bool
-        var dueStep: Int
-        var lastGrade: SpeedGrade?
+        var dueAt: Date
+        /// earliest question index it may come back at, so it never repeats right away
+        var notBefore: Int
         var claimedKnown = false
+        var remaining: Int { steps.count - step }
     }
 
     /// record id → in-session learning steps (kana ids and word dimension keys alike)
@@ -343,32 +352,57 @@ final class PracticeSession: Identifiable {
             }
         }
 
-        // scheduling
+        // scheduling (FSRS, graded from correctness and reaction time)
+        let now = Date.now
         if var st = learning[id] {
-            if correct {
-                st.remaining -= 1
-                st.lastGrade = grade
-                if st.claimedKnown, grade == .fast { st.remaining = 0 }
-            } else {
-                st.remaining = max(st.remaining, 2)
+            let g = rating(ex, correct: correct, grade: grade, learning: st)
+            store.rate(id, g, now: now)
+            var done = false
+            switch g {
+            case .again:
+                st.steps = st.isNew ? Self.learnSteps : Self.relearnSteps
+                st.step = 0
                 st.mistakes += 1
                 st.claimedKnown = false
+                st.dueAt = now + st.steps[0]
+            case .hard:
+                // repeat this step (halfway to the next one if it's the first)
+                st.dueAt = now + (st.step == 0 && st.steps.count > 1 ? (st.steps[0] + st.steps[1]) / 2 : st.steps[st.step])
+            case .good:
+                st.step += 1
+                done = st.step >= st.steps.count
+                if !done { st.dueAt = now + st.steps[st.step] }
+            case .easy:
+                done = true
             }
-            st.dueStep = step + (correct ? Int.random(in: 3...4) : 2)
-            if st.remaining <= 0 {
+            st.notBefore = step + 3
+            if done {
                 learning[id] = nil
-                if st.isNew { store.graduate(id, mistakes: st.mistakes, grade: st.lastGrade) }
+                store.scheduleReview(id)
             } else {
                 learning[id] = st
+                store.hold(id, until: st.dueAt)
             }
         } else if !gradedThisSession.contains(id), store.isDue(id) {
-            store.schedule(id, correct: correct, grade: grade)
+            // a spaced review, graded once per session
             gradedThisSession.insert(id)
-            if !correct {
-                learning[id] = LearnState(remaining: 2, mistakes: 1, isNew: false, dueStep: step + 2)
-            }
+            let g = rating(ex, correct: correct, grade: grade, learning: nil)
+            store.rate(id, g, now: now)
+            if g == .again { relearn(id, now: now) } else { store.scheduleReview(id) }
         } else if !correct {
-            learning[id] = LearnState(remaining: 1, mistakes: 1, isNew: false, dueStep: step + 2)
+            // extra practice that went wrong: it was weaker than its schedule assumed
+            if gradedThisSession.insert(id).inserted { store.rate(id, .again, now: now) }
+            relearn(id, now: now)
+        }
+
+        // the kana read to answer a word question count as a review of those kana
+        if correct, grade != .slow {
+            for part in kanaRead(in: ex) where store.isDue(part.id) && learning[part.id] == nil
+                && !gradedThisSession.contains(part.id) {
+                gradedThisSession.insert(part.id)
+                store.rate(part.id, .good, now: now)
+                store.scheduleReview(part.id)
+            }
         }
 
         roundAnswers += 1
@@ -410,19 +444,25 @@ final class PracticeSession: Identifiable {
     /// 覚えた / もう知ってる on an intro card
     func acknowledgeIntro(alreadyKnown: Bool) {
         guard let ex = exercise, ex.kind.isIntro else { return }
+        let now = Date.now
         if let v = ex.vocab {
             store.introduceWord(v)
             roundNew.append(v.unitID)
-            // meaning first, then reading, then the written form, a couple of questions apart
+            // meaning after about a minute (and again after ten); reading and written form after about ten
             for (i, d) in v.dimensions.enumerated() {
-                learning[v.key(d)] = LearnState(remaining: alreadyKnown || d != .meaning ? 1 : 2, mistakes: 0, isNew: true,
-                                                dueStep: step + (alreadyKnown ? 1 : 2) + i * 2, claimedKnown: alreadyKnown)
+                let first: TimeInterval = alreadyKnown ? 60 + Double(i) * 20 : (d == .meaning ? 60 : 600 + Double(i) * 60)
+                let steps: [TimeInterval] = !alreadyKnown && d == .meaning ? Self.learnSteps : [first]
+                learning[v.key(d)] = LearnState(steps: steps, isNew: true, dueAt: now + first, notBefore: step + 2 + i,
+                                                claimedKnown: alreadyKnown)
+                store.hold(v.key(d), until: now + first)
             }
         } else if let item = ex.item {
             store.introduce(item.id)
             roundNew.append(item.id)
-            learning[item.id] = LearnState(remaining: alreadyKnown ? 1 : 2, mistakes: 0, isNew: true,
-                                           dueStep: step + (alreadyKnown ? 1 : 2), claimedKnown: alreadyKnown)
+            let steps: [TimeInterval] = alreadyKnown ? [60] : Self.learnSteps
+            learning[item.id] = LearnState(steps: steps, isNew: true, dueAt: now + steps[0], notBefore: step + 2,
+                                           claimedKnown: alreadyKnown)
+            store.hold(item.id, until: now + steps[0])
         }
         advance()
     }
@@ -491,8 +531,10 @@ final class PracticeSession: Identifiable {
     // MARK: Choosing what comes next
 
     private func pickNext() -> Exercise? {
+        let now = Date.now
         // 1. learning steps that are due
-        let dueLearning = learning.filter { $0.value.dueStep <= step }.sorted { $0.value.dueStep < $1.value.dueStep }
+        let dueLearning = learning.filter { $0.value.dueAt <= now && $0.value.notBefore <= step }
+            .sorted { $0.value.dueAt < $1.value.dueAt }
         for e in dueLearning {
             if let ex = learningExercise(e.key, e.value) { return ex }
         }
@@ -515,12 +557,15 @@ final class PracticeSession: Identifiable {
         }
         // 4. something new — a kana or a word — when not too much is in flight
         if focus == .auto, newInFlight < 3, let ex = newExercise() { return ex }
-        // 5. learning items that aren't due yet (rather than idling)
-        for e in learning.sorted(by: { $0.value.dueStep < $1.value.dueStep }) {
+        // 5. first (one-minute) steps a little early, so the start of a session doesn't stall;
+        //    the ten-minute steps keep waiting
+        for e in learning.filter({ $0.value.steps[$0.value.step] < 300 && $0.value.notBefore <= step })
+            .sorted(by: { $0.value.dueAt < $1.value.dueAt }) {
             if let ex = learningExercise(e.key, e.value) { return ex }
         }
-        // 6. extra practice on the weakest kana / word dimensions
-        for id in store.weakestIDs() where !recent.contains(vocab.unit(of: id)) && !siblingSeenRecently(id) {
+        // 6. extra practice on the weakest kana / word dimensions while steps mature
+        for id in store.weakestIDs() where learning[id] == nil && !recent.contains(vocab.unit(of: id))
+            && !siblingSeenRecently(id) {
             if let ex = reviewExercise(id) { return ex }
         }
         return nil
@@ -528,9 +573,49 @@ final class PracticeSession: Identifiable {
 
     private var wordsOn: Bool { store.prefs.modeVocab }
 
-    /// Distinct new kana / words still in their in-session steps
+    /// Distinct new kana / words still on their first step (the ones waiting ten minutes don't hold up new ones)
     private var newInFlight: Int {
-        Set(learning.filter(\.value.isNew).keys.map { vocab.unit(of: $0) }).count
+        Set(learning.filter { $0.value.isNew && $0.value.step == 0 }.keys.map { vocab.unit(of: $0) }).count
+    }
+
+    /// Learning checks still waiting for their time, and when the next one is due
+    var waitingSteps: (count: Int, next: Date?) {
+        (learning.count, learning.values.map(\.dueAt).min())
+    }
+
+    /// wrong → again, slow → hard, normal → good. Fast is "easy" only for a recalled answer (a quick pick
+    /// among choices can be recognition or luck), and never while learning, where a quick answer is
+    /// expected — unless the user said they already knew it.
+    private func rating(_ ex: Exercise, correct: Bool, grade: SpeedGrade?, learning st: LearnState?) -> FSRS.Rating {
+        guard correct else { return .again }
+        switch grade ?? .ok {
+        case .slow: return .hard
+        case .ok: return .good
+        case .fast:
+            if let st { return st.claimedKnown ? .easy : .good }
+            return ex.kind.isTyping || ex.kind == .dictation ? .easy : .good
+        }
+    }
+
+    /// Forgotten: back into in-session steps (full learning steps if it never finished them).
+    private func relearn(_ id: String, now: Date) {
+        let graduated = store.record(id)?.graduated ?? false
+        let steps = graduated ? Self.relearnSteps : Self.learnSteps
+        learning[id] = LearnState(steps: steps, mistakes: 1, isNew: !graduated, dueAt: now + steps[0], notBefore: step + 3)
+        store.hold(id, until: now + steps[0])
+    }
+
+    /// Kana the user had to read to answer a word question: the kana reading options, or the word
+    /// itself when it is written in kana.
+    private func kanaRead(in ex: Exercise) -> [KanaItem] {
+        guard let w = ex.vocab, let d = ex.dimension else { return [] }
+        let reads: Bool
+        switch d {
+        case .reading: reads = ex.kind == .wordReadingChoice || ex.kind == .wordConfusion
+        case .meaning: reads = !w.hasKanji && [.wordMeaning, .wordFromMeaning, .wordConfusion].contains(ex.kind)
+        case .form: reads = w.isKatakana
+        }
+        return reads ? w.parts : []
     }
 
     /// Another dimension of the same word was answered in the last 10 minutes: its answer is still on
@@ -542,8 +627,8 @@ final class PracticeSession: Identifiable {
     }
 
     private func newExercise() -> Exercise? {
-        let kanaRoom = store.today.learned < store.prefs.dailyNew + extraNew
-        let wordRoom = wordsOn && store.today.wordsLearned < store.prefs.dailyNewWords + extraNewWords
+        let kanaRoom = store.today.learned < store.dailyNewLimit + extraNew
+        let wordRoom = wordsOn && store.today.wordsLearned < store.dailyNewWordsLimit + extraNewWords
         let k = kanaRoom ? store.nextNewItem(excluding: Set(learning.keys)) : nil
         let w = wordRoom ? store.nextNewWord() : nil
         // alternate when both are waiting

@@ -48,7 +48,7 @@ extension StudyStore {
 
     var newWordsAvailableToday: Int {
         guard prefs.modeVocab else { return 0 }
-        return max(0, min(prefs.dailyNewWords - today.wordsLearned, unlockedNewWords))
+        return max(0, min(dailyNewWordsLimit - today.wordsLearned, unlockedNewWords))
     }
 
     /// Records today's remaining new words will add (one per dimension) — for today's progress bar.

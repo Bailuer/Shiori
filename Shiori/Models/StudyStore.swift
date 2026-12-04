@@ -99,9 +99,14 @@ struct MemoryRecord: Codable, Equatable {
     var correct: Int
     var timeSum: Double
     var timeN: Int
+    /// FSRS memory state, nil until the first rated answer
+    var stability: Double?
+    var difficulty: Double?
+    /// when it was last rated (learning steps and spaced reviews)
+    var lastReview: Date?
 
     static func fresh() -> MemoryRecord {
-        MemoryRecord(introducedAt: .now, stage: 1, due: .now.addingTimeInterval(10 * 60), interval: 0, ease: 2.4,
+        MemoryRecord(introducedAt: .now, stage: 1, due: .now.addingTimeInterval(60), interval: 0, ease: 2.5,
                      reps: 0, lapses: 0, mastered: false, graduated: false, lastSeen: .now, history: [],
                      total: 0, correct: 0, timeSum: 0, timeN: 0)
     }
@@ -193,6 +198,8 @@ struct Preferences: Codable, Equatable {
     /// background and accent follow the home photo; off when a traditional colour is picked
     var followPhoto = true
     var speechRate: Double = 0.42
+    /// FSRS target: the chance of still remembering an item when it comes up for review
+    var retention = 0.9
 
     init() {}
 
@@ -213,6 +220,7 @@ struct Preferences: Codable, Equatable {
         themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? d.themeID
         followPhoto = try c.decodeIfPresent(Bool.self, forKey: .followPhoto) ?? d.followPhoto
         speechRate = try c.decodeIfPresent(Double.self, forKey: .speechRate) ?? d.speechRate
+        retention = try c.decodeIfPresent(Double.self, forKey: .retention) ?? d.retention
     }
 }
 
@@ -309,7 +317,35 @@ final class StudyStore {
     /// Due kana and (when the word book is on) due word dimensions
     var dueCount: Int { dueIDs().filter { prefs.modeVocab || !VocabLibrary.isWordKey($0) }.count }
 
-    var newAvailableToday: Int { max(0, min(prefs.dailyNew - today.learned, unlearnedInBook.count)) }
+    /// Spaced reviews answered today (items from earlier days, rated since this study day began).
+    var reviewsDoneToday: Int {
+        let start = Self.studyDayStart()
+        return records.values.filter { ($0.lastReview ?? .distantPast) >= start && $0.introducedAt < start }.count
+    }
+
+    /// Today's reviews: answered so far plus still waiting (items from earlier days only).
+    var reviewLoadToday: Int {
+        let start = Self.studyDayStart()
+        let waiting = dueIDs().filter {
+            (prefs.modeVocab || !VocabLibrary.isWordKey($0)) && (records[$0]?.introducedAt ?? .now) < start
+        }.count
+        return reviewsDoneToday + waiting
+    }
+
+    /// Share of the daily new-item limit allowed today. Every new item is future reviews, so when
+    /// today's reviews pile up, fewer new ones come in until the pile is back under control.
+    var newItemShare: Double {
+        switch reviewLoadToday {
+        case ..<80: 1
+        case ..<150: 0.5
+        default: 0
+        }
+    }
+
+    var dailyNewLimit: Int { Int((Double(prefs.dailyNew) * newItemShare).rounded()) }
+    var dailyNewWordsLimit: Int { Int((Double(prefs.dailyNewWords) * newItemShare).rounded()) }
+
+    var newAvailableToday: Int { max(0, min(dailyNewLimit - today.learned, unlearnedInBook.count)) }
 
     /// Known, not-mastered items, weakest and least recently seen first
     func weakestIDs() -> [String] {
@@ -428,15 +464,21 @@ final class StudyStore {
 
     // MARK: Mutations
 
-    private func dueDate(afterDays interval: Double) -> Date {
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: .now)
-        let days = max(1, Int(interval.rounded()))
-        // due at 4am so an evening session doesn't leave "tomorrow" items due right after midnight
-        return cal.date(byAdding: .hour, value: 4, to: cal.date(byAdding: .day, value: days, to: start)!)!
+    /// Study days start at 4am, so an evening session doesn't leave "tomorrow" items due right after midnight.
+    static func studyDayStart(_ date: Date = .now) -> Date {
+        Calendar.current.startOfDay(for: date.addingTimeInterval(-4 * 3600)).addingTimeInterval(4 * 3600)
     }
 
-    /// 01 初めて見る — creates the record (stage 1). It stays due in 10 minutes until it graduates.
+    /// Study days between two moments (0 = the same study day).
+    static func studyDays(from a: Date, to b: Date) -> Int {
+        Calendar.current.dateComponents([.day], from: studyDayStart(a), to: studyDayStart(b)).day ?? 0
+    }
+
+    private func dueDate(afterDays days: Int) -> Date {
+        Calendar.current.date(byAdding: .day, value: max(1, days), to: Self.studyDayStart())!
+    }
+
+    /// 01 初めて見る — creates the record (stage 1). It comes back in about a minute for its first learning step.
     func introduce(_ id: String) {
         guard records[id] == nil else { return }
         records[id] = .fresh()
@@ -472,39 +514,40 @@ final class StudyStore {
         records[id] = r
     }
 
-    /// A new kana passed its in-session learning steps → first spaced interval.
-    func graduate(_ id: String, mistakes: Int, grade: SpeedGrade?) {
-        guard var r = records[id], !r.graduated else { return }
-        r.graduated = true
-        r.interval = (mistakes == 0 && grade == .fast) ? 2 : 1
-        r.ease = mistakes == 0 ? 2.5 : (mistakes == 1 ? 2.3 : 2.1)
-        r.reps = 1
-        r.due = dueDate(afterDays: r.interval)
+    /// One rated answer → new FSRS memory state. Doesn't move the due date.
+    func rate(_ id: String, _ rating: FSRS.Rating, now: Date = .now) {
+        guard var r = records[id], !r.mastered else { return }
+        var memory = r.stability.map { FSRS.Memory(stability: $0, difficulty: r.difficulty ?? 5) }
+        if memory == nil, r.graduated {
+            // scheduled by the old interval × ease algorithm: its interval was about where recall was ~90%
+            memory = FSRS.Memory(stability: max(0.5, r.interval), difficulty: min(10, max(1, 5 + (2.5 - r.ease) * 5)))
+            r.lastReview = min(now, max(r.introducedAt, r.due.addingTimeInterval(-max(1, r.interval) * 86400)))
+        }
+        let elapsed = Self.studyDays(from: r.lastReview ?? r.introducedAt, to: now)
+        let next = FSRS.next(memory, elapsedDays: elapsed, rating: rating)
+        r.stability = next.stability
+        r.difficulty = next.difficulty
+        r.lastReview = now
+        if rating == .again, r.graduated { r.lapses += 1 }
         records[id] = r
     }
 
-    /// First answer on a due item: spaced-repetition update, scaled by reaction speed.
-    func schedule(_ id: String, correct: Bool, grade: SpeedGrade?) {
-        guard var r = records[id] else { return }
-        if correct {
-            switch grade ?? .ok {
-            case .fast:
-                r.interval = max(1, max(r.interval, 1) * r.ease * 1.15)
-                r.ease = min(3.0, r.ease + 0.05)
-            case .ok:
-                r.interval = max(1, max(r.interval, 1) * r.ease)
-            case .slow:
-                r.interval = max(1, max(r.interval, 1) * 1.2)
-                r.ease = max(1.3, r.ease - 0.1)
-            }
-            r.reps += 1
-        } else {
-            r.interval = 1
-            r.ease = max(1.3, r.ease - 0.2)
-            r.lapses += 1
-        }
+    /// Finished its learning steps (or passed a review) → next review where recall is predicted
+    /// to fall to the target retention.
+    func scheduleReview(_ id: String) {
+        guard var r = records[id], !r.mastered, let s = r.stability else { return }
+        let days = FSRS.fuzzed(FSRS.interval(stability: s, retention: prefs.retention))
+        r.interval = Double(days)
+        r.due = dueDate(afterDays: days)
+        r.reps += 1
         r.graduated = true
-        r.due = dueDate(afterDays: r.interval)
+        records[id] = r
+    }
+
+    /// Waiting on an in-session learning step: due again at `date` (also if the app is closed meanwhile).
+    func hold(_ id: String, until date: Date) {
+        guard var r = records[id], !r.mastered else { return }
+        r.due = date
         records[id] = r
     }
 
@@ -524,6 +567,7 @@ final class StudyStore {
         r.mastered = false
         r.interval = 1
         r.due = dueDate(afterDays: 1)
+        if r.stability == nil { r.stability = 1; r.difficulty = 5; r.lastReview = .now }
         records[id] = r
     }
 

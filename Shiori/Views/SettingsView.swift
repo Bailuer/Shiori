@@ -52,7 +52,20 @@ struct SettingsView: View {
             } header: {
                 Text("学习")
             } footer: {
-                Text("下一题练什么，由记忆状态自动决定。复习、新假名、新单词和易混淆组合会混在一起出。")
+                Text("下一题练什么，由记忆状态自动决定。复习、新假名、新单词和易混淆组合会混在一起出。当天要复习的超过 80 个时，新内容减半；超过 150 个时，当天暂停新内容。")
+            }
+
+            Section {
+                Picker("复习强度", selection: $store.prefs.retention) {
+                    Text("轻松").tag(0.85)
+                    Text("标准").tag(0.9)
+                    Text("冲刺").tag(0.95)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("复习周期")
+            } footer: {
+                Text(retentionNote(store.prefs.retention))
             }
 
             Section {
@@ -182,5 +195,14 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
         .navigationTitle("设置")
+    }
+
+    private func retentionNote(_ r: Double) -> String {
+        let base = "每个假名和单词都按 FSRS 记忆模型安排：在预计快要记不住的时候再考，答得又对又快，间隔就拉得更长。"
+        switch r {
+        case ..<0.875: return base + "轻松：复习时约 85% 还记得，间隔约为标准的 2 倍，复习少，适合时间不多的时候。"
+        case ..<0.925: return base + "标准：复习时约 90% 还记得，复习量和记忆效果最平衡。"
+        default: return base + "冲刺：复习时约 95% 还记得，间隔不到标准的一半，复习量多很多，适合考试前。"
+        }
     }
 }

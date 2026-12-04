@@ -190,6 +190,8 @@ struct Preferences: Codable, Equatable {
     var modeCounterpart = true
     var modeDictation = true
     var themeID = "sakura"
+    /// background and accent follow the home photo; off when a traditional colour is picked
+    var followPhoto = true
     var speechRate: Double = 0.42
 
     init() {}
@@ -209,6 +211,7 @@ struct Preferences: Codable, Equatable {
         modeCounterpart = try c.decodeIfPresent(Bool.self, forKey: .modeCounterpart) ?? d.modeCounterpart
         modeDictation = try c.decodeIfPresent(Bool.self, forKey: .modeDictation) ?? d.modeDictation
         themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? d.themeID
+        followPhoto = try c.decodeIfPresent(Bool.self, forKey: .followPhoto) ?? d.followPhoto
         speechRate = try c.decodeIfPresent(Double.self, forKey: .speechRate) ?? d.speechRate
     }
 }

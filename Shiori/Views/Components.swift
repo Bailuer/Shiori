@@ -4,9 +4,12 @@ import SwiftUI
 
 struct Themed: ViewModifier {
     @Environment(StudyStore.self) private var store
+    @Environment(PhotoStore.self) private var photos
 
     func body(content: Content) -> some View {
-        let theme = Theme.with(id: store.prefs.themeID)
+        let theme = store.prefs.followPhoto
+            ? photos.palette.map(Theme.photo) ?? Theme.with(id: store.prefs.themeID)
+            : Theme.with(id: store.prefs.themeID)
         content
             .environment(\.theme, theme)
             .tint(theme.accent)

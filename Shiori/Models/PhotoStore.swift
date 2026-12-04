@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import SwiftUI
 
 /// A home-screen photo from Unsplash — either bundled (Resources/Photos) or fetched with the Unsplash API.
 struct ShioriPhoto: Codable, Identifiable, Hashable {
@@ -24,6 +25,9 @@ final class PhotoStore {
     private(set) var image: UIImage?
     /// Tiny copy for the blurred backdrop behind study screens
     private(set) var thumb: UIImage?
+    /// Colours of the current photo; drives the background of every screen (see `Themed`)
+    private(set) var palette: PhotoPalette? = UserDefaults.standard.data(forKey: "photoPalette")
+        .flatMap { try? JSONDecoder().decode(PhotoPalette.self, from: $0) }
     private(set) var status: String?
     private(set) var fetching = false
     /// Every photo the home screen can page through: fetched first, then bundled.
@@ -163,6 +167,10 @@ final class PhotoStore {
         guard photo == current else { return }
         image = img
         thumb = small ?? img
+        if let p = PhotoPalette.from(small ?? img), p != palette {
+            withAnimation(.smooth(duration: 0.8)) { palette = p }
+            UserDefaults.standard.set(try? JSONEncoder().encode(p), forKey: "photoPalette")
+        }
         reportUse(photo)
     }
 

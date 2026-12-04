@@ -54,6 +54,8 @@ iOS 原生的日语学习 App，SwiftUI + Liquid Glass，需要 iOS 26 及以上
 2. `cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig`
 3. 在 `Config/Secrets.xcconfig` 里填入 `UNSPLASH_ACCESS_KEY = 你的key`
 
+全局背景色跟着首页照片走：从当前照片取一组柔和的颜色当所有页面的背景，再取照片里最鲜艳的颜色当强调色（比如鸟居的红、天空的蓝）。在 设定 → テーマ 里选传统色可以关掉。
+
 `Secrets.xcconfig` 已经写进 `.gitignore`，不会被提交。照片按 Unsplash API 规范标注作者署名，并上报下载次数。
 
 自带照片的作者：ERIC MIYAGI、Nguyen TP Hai、Yucong Cai、Vista Wei、Winged Jedi、Jase Bloor、Yu Kato、David Emrich（详见 `Shiori/Resources/photos.json`）。

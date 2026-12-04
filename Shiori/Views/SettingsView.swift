@@ -6,6 +6,35 @@ struct SettingsView: View {
     @Environment(\.theme) private var theme
     @State private var confirmReset = false
 
+    /// First theme tile: colours taken from the current home photo
+    private var photoThemeTile: some View {
+        let selected = store.prefs.followPhoto
+        let t = photos.palette.map(Theme.photo)
+        return Button {
+            withAnimation(.smooth) { store.prefs.followPhoto = true }
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    if let thumb = photos.thumb {
+                        Image(uiImage: thumb).resizable().scaledToFill()
+                    } else if let t {
+                        MeshGradient(width: 3, height: 3, points: [
+                            [0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.5, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1],
+                        ], colors: t.mesh)
+                    }
+                    Text("写真").font(KanaFont.mincho(17)).foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.4), radius: 3)
+                }
+                .frame(width: 76, height: 100)
+                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(selected ? (t?.accent ?? theme.accent) : .clear, lineWidth: 3))
+                Text("しゃしん").font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         @Bindable var store = store
         Form {
@@ -52,12 +81,16 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("テーマ（日本の伝統色）") {
+            Section {
                 ScrollView(.horizontal) {
                     HStack(spacing: 12) {
+                        photoThemeTile
                         ForEach(Theme.all) { t in
                             Button {
-                                withAnimation(.smooth) { store.prefs.themeID = t.id }
+                                withAnimation(.smooth) {
+                                    store.prefs.themeID = t.id
+                                    store.prefs.followPhoto = false
+                                }
                             } label: {
                                 VStack(spacing: 6) {
                                     MeshGradient(width: 3, height: 3, points: [
@@ -67,7 +100,8 @@ struct SettingsView: View {
                                     .frame(width: 76, height: 100)
                                     .clipShape(.rect(cornerRadius: 14, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .strokeBorder(t.id == store.prefs.themeID ? t.accent : .clear, lineWidth: 3))
+                                        .strokeBorder(!store.prefs.followPhoto && t.id == store.prefs.themeID ? t.accent : .clear,
+                                                      lineWidth: 3))
                                     Text(t.reading).font(.system(size: 10)).foregroundStyle(.secondary)
                                 }
                             }
@@ -77,6 +111,10 @@ struct SettingsView: View {
                     .padding(.vertical, 6)
                 }
                 .scrollIndicators(.hidden)
+            } header: {
+                Text("テーマ")
+            } footer: {
+                Text("「写真」を選ぶと、ホームの写真に合わせて背景とアクセントの色が変わります。ほかは日本の伝統色です。")
             }
 
             Section {

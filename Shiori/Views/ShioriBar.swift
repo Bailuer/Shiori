@@ -17,7 +17,8 @@ struct ShioriBar: View {
     /// Liquid Glass darkens itself over dark parts of the photo, which would hide the black icons;
     /// a white tint keeps the bar light on any photo.
     static let lightGlass: Glass = .regular.tint(.white.opacity(0.65)).interactive()
-    private let morph = Animation.bouncy(duration: 0.45, extraBounce: 0.05)
+    /// A little bounce; more would squeeze the tab circle into a pill when it springs back.
+    private let morph = Animation.spring(duration: 0.45, bounce: 0.2)
 
     private var showsTabs: Bool {
         switch app.tab {
@@ -30,17 +31,9 @@ struct ShioriBar: View {
     var body: some View {
         GlassEffectContainer(spacing: 14) {
             HStack(spacing: 14) {
-                if showsTabs {
-                    tabCapsule
-                } else {
-                    tabCircle
-                }
-                if app.tab == .search {
-                    searchField
-                } else {
-                    if !showsTabs { studyCapsule }
-                    searchCircle
-                }
+                tabs
+                if app.tab != .search && !showsTabs { StudyCapsule(glass: glass) }
+                search
             }
         }
         .padding(.horizontal, 20)
@@ -48,6 +41,25 @@ struct ShioriBar: View {
     }
 
     // MARK: Tabs
+
+    /// One glass shape that stretches between the collapsed circle and the full tab capsule.
+    /// (Swapping a circle view for a capsule view with the same glassEffectID didn't morph: the
+    /// circle shrank to a dot while the capsule grew out of the middle.)
+    private var tabs: some View {
+        ZStack(alignment: .leading) {
+            if showsTabs {
+                tabRow
+                    .transition(.opacity)
+            } else {
+                tabCircle
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: showsTabs ? nil : Self.height, height: Self.height)
+        .clipShape(.capsule)
+        .glassEffect(Self.lightGlass, in: .capsule)
+        .glassEffectID("tabs", in: glass)
+    }
 
     private var tabCircle: some View {
         let shown = app.tab == .search ? app.lastTab : app.tab
@@ -64,16 +76,16 @@ struct ShioriBar: View {
             Image(systemName: shown.icon)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.black)
+                // the icon slides to its place in the row instead of fading out next to a copy of itself
+                .matchedGeometryEffect(id: "icon-\(shown)", in: selection)
                 .frame(width: Self.height, height: Self.height)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(Self.lightGlass, in: .circle)
-        .glassEffectID("tabs", in: glass)
         .accessibilityLabel(app.tab == .search ? "返回" : "标签")
     }
 
-    private var tabCapsule: some View {
+    private var tabRow: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.main, id: \.self) { t in
                 Button {
@@ -84,6 +96,7 @@ struct ShioriBar: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: t.icon).font(.system(size: 19, weight: .semibold))
+                            .matchedGeometryEffect(id: "icon-\(t)", in: selection)
                         Text(t.label).font(.system(size: 10, weight: .medium))
                     }
                     .foregroundStyle(.black)
@@ -102,34 +115,27 @@ struct ShioriBar: View {
         }
         .padding(4)
         .frame(height: Self.height)
-        .glassEffect(Self.lightGlass, in: .capsule)
-        .glassEffectID("tabs", in: glass)
-    }
-
-    // MARK: Study
-
-    private var studyCapsule: some View {
-        Button {
-            app.start(.auto, store: store)
-        } label: {
-            Label("开始学习", systemImage: "play.fill")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.black)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: Self.height)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
-        .glassEffectID("study", in: glass)
-        .contextMenu {
-            Button("弱项练习", systemImage: "scope") { app.start(.weak, store: store) }
-            Button("只练易混假名", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
-        }
     }
 
     // MARK: Search
+
+    /// Like `tabs`: one glass shape that stretches from the circle into the search field.
+    private var search: some View {
+        let open = app.tab == .search
+        return ZStack(alignment: .trailing) {
+            if open {
+                searchField
+                    .transition(.opacity)
+            } else {
+                searchCircle
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: open ? nil : Self.height, height: Self.height)
+        .clipShape(.capsule)
+        .glassEffect(Self.lightGlass, in: .capsule)
+        .glassEffectID("search", in: glass)
+    }
 
     private var searchCircle: some View {
         Button {
@@ -142,12 +148,11 @@ struct ShioriBar: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.black)
+                .matchedGeometryEffect(id: "icon-search", in: selection)
                 .frame(width: Self.height, height: Self.height)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(Self.lightGlass, in: .circle)
-        .glassEffectID("search", in: glass)
         .accessibilityLabel("搜索")
     }
 
@@ -156,6 +161,7 @@ struct ShioriBar: View {
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+                .matchedGeometryEffect(id: "icon-search", in: selection)
             TextField("罗马音、假名、单词、中文意思", text: $app.searchQuery)
                 .focused($searchFocused)
                 .submitLabel(.search)
@@ -174,12 +180,48 @@ struct ShioriBar: View {
         .font(.system(size: 17))
         .padding(.horizontal, 18)
         .frame(height: Self.height)
-        .glassEffect(Self.lightGlass, in: .capsule)
-        .glassEffectID("search", in: glass)
         .task {
-            // let the circle finish morphing into the field before the keyboard comes up
+            // let the circle finish stretching into the field before the keyboard comes up
             try? await Task.sleep(for: .milliseconds(280))
             searchFocused = true
+        }
+    }
+}
+
+/// 开始学习. When the tabs or the search field take its place it vanishes at once; a fading or
+/// morphing copy would sit as a bright blob under the glass growing over it. When it comes back it
+/// materializes in the space the tabs leave.
+private struct StudyCapsule: View {
+    let glass: Namespace.ID
+    @Environment(AppModel.self) private var app
+    @Environment(StudyStore.self) private var store
+    /// Becomes true once it has finished appearing; from then on its removal has no transition.
+    @State private var settled = false
+
+    var body: some View {
+        Button {
+            app.start(.auto, store: store)
+        } label: {
+            Label("开始学习", systemImage: "play.fill")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(.black)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: ShioriBar.height)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
+        .glassEffectID("study", in: glass)
+        .glassEffectTransition(settled ? .identity : .materialize)
+        .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        .contextMenu {
+            Button("弱项练习", systemImage: "scope") { app.start(.weak, store: store) }
+            Button("只练易混假名", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(500))
+            settled = true
         }
     }
 }

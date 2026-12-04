@@ -4,7 +4,7 @@ import SwiftUI
 /// The 统计 tab. Everything is on this one page instead of behind rows: today's rings, the last
 /// week, all-time totals, then how well the kana and words are known, the mix-ups, favourites and
 /// recent kana.
-/// Settings sit behind the gear; the kana book is picked on the home page.
+/// Settings sit behind the gear next to the title; the kana book is picked on the home page.
 struct StatsView: View {
     @Environment(StudyStore.self) private var store
     @Environment(AppModel.self) private var app
@@ -16,6 +16,7 @@ struct StatsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    TabHeader(title: "統計", icon: "gearshape", label: "设置") { SettingsView() }
                     todayCard
                     week
                     totals
@@ -30,17 +31,8 @@ struct StatsView: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .all)
             .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-            .navigationTitle("统计")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        SettingsView()
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("设置")
-                }
-            }
+            .navigationTitle("統計")
+            .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
         .sheet(item: $openedWord) { WordDetailSheet(word: $0).themed().environment(store) }

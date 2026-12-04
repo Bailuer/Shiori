@@ -50,6 +50,38 @@ struct GlassCircleButton: View {
     }
 }
 
+/// Top of a tab: the title in Japanese mincho on the left and one glass button on the right, on
+/// one row at the very top (instead of a navigation bar row above a large title).
+struct TabHeader<Destination: View>: View {
+    let title: String
+    let icon: String
+    let label: String
+    @ViewBuilder let destination: () -> Destination
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(KanaFont.mincho(34, bold: true))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            NavigationLink(destination: destination) {
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(theme.ink)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel(label)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+    }
+}
+
 struct BarAction: Identifiable {
     let id: String
     let title: String

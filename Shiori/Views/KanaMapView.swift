@@ -13,6 +13,7 @@ struct KanaMapView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    TabHeader(title: "五十音", icon: "text.book.closed", label: "发音与书写规则") { RuleNotesView() }
                     Picker("文字", selection: $script) {
                         ForEach(Script.allCases) { Text($0.label).tag($0) }
                     }
@@ -31,16 +32,7 @@ struct KanaMapView: View {
             .scrollEdgeEffectStyle(.soft, for: .all)
             .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
             .navigationTitle("五十音")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        RuleNotesView()
-                    } label: {
-                        Image(systemName: "text.book.closed")
-                    }
-                    .accessibilityLabel("发音与书写规则")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
     }

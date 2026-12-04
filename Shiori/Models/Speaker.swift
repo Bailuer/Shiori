@@ -28,8 +28,26 @@ nonisolated final class Speaker: @unchecked Sendable {
 
     private func loadVoice() {
         let ja = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "ja-JP" }
-        let best = ja.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: "ja-JP")
+        let best = ja.max { Self.clarity($0) < Self.clarity($1) } ?? AVSpeechSynthesisVoice(language: "ja-JP")
         lock.withLock { _voice = best }
+    }
+
+    /// How clear a voice sounds. All non-downloaded voices report `.default` quality, but they differ a lot:
+    /// compact Kyoko/Otoya are fine, super-compact is muffled, and Eloquence (Eddy, Flo, Grandma…) is robotic.
+    private static func clarity(_ v: AVSpeechSynthesisVoice) -> Int {
+        let id = v.identifier
+        var score: Int
+        switch v.quality {
+        case .premium: score = 400
+        case .enhanced: score = 300
+        default:
+            if id.contains("eloquence") || v.voiceTraits.contains(.isNoveltyVoice) { score = 0 }
+            else if id.contains("super-compact") { score = 100 }
+            else { score = 200 }
+        }
+        if v.voiceTraits.contains(.isPersonalVoice) { score -= 50 }
+        if v.name.hasPrefix("Kyoko") { score += 2 } else if v.name.hasPrefix("O-ren") { score += 1 }
+        return score
     }
 
     /// Re-scan installed voices (when returning to the app — the user may have downloaded a better one).

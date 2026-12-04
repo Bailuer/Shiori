@@ -16,9 +16,11 @@ struct ShioriBar: View {
     static let height: CGFloat = 58
     /// Liquid Glass darkens itself over dark parts of the photo, which would hide the black icons;
     /// a white tint keeps the bar light on any photo.
-    static let lightGlass: Glass = .regular.tint(.white.opacity(0.65)).interactive()
+    static let lightGlass: Glass = .regular.tint(.white.opacity(0.2)).interactive()
     /// A little bounce; more would squeeze the tab circle into a pill when it springs back.
     private let morph = Animation.spring(duration: 0.45, bounce: 0.2)
+
+    private var studyOpen: Bool { app.tab == .home && !app.tabsExpanded }
 
     private var showsTabs: Bool {
         switch app.tab {
@@ -30,10 +32,14 @@ struct ShioriBar: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 14) {
-            HStack(spacing: 14) {
+            HStack(spacing: 0) {
                 tabs
-                if app.tab != .search && !showsTabs { StudyCapsule(glass: glass) }
+                // Always here: when the tabs or the search field grow, they squeeze it into a drop
+                // that melts into the glass, and it swells back out when they shrink.
+                StudyCapsule(glass: glass, open: studyOpen)
+                    .padding(.leading, studyOpen ? 14 : 0)
                 search
+                    .padding(.leading, 14)
             }
         }
         .padding(.horizontal, 20)
@@ -188,40 +194,45 @@ struct ShioriBar: View {
     }
 }
 
-/// 开始学习. When the tabs or the search field take its place it vanishes at once; a fading or
-/// morphing copy would sit as a bright blob under the glass growing over it. When it comes back it
-/// materializes in the space the tabs leave.
+/// 开始学习. Closed, it shrinks to nothing between its neighbours, taking on their tint and dropping
+/// its label on the way, so it reads as a drop of the same glass being absorbed rather than a
+/// separate button left behind.
 private struct StudyCapsule: View {
     let glass: Namespace.ID
+    let open: Bool
     @Environment(AppModel.self) private var app
     @Environment(StudyStore.self) private var store
-    /// Becomes true once it has finished appearing; from then on its removal has no transition.
-    @State private var settled = false
 
     var body: some View {
         Button {
             app.start(.auto, store: store)
         } label: {
-            Label("开始学习", systemImage: "play.fill")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.black)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: ShioriBar.height)
+            // the glass is sized by this clear shape; the label sits on it at its natural size,
+            // so while the shape squeezes or swells the text stays centred instead of sliding
+            Color.clear
+                .frame(maxWidth: open ? .infinity : 0)
+                .frame(height: open ? ShioriBar.height : 0)
+                .overlay {
+                    Label("开始学习", systemImage: "play.fill")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.black)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .opacity(open ? 1 : 0)
+                        // gone at once when squeezed; back only once there is room for it
+                        .animation(open ? .easeOut(duration: 0.25).delay(0.15) : nil, value: open)
+                }
+                .clipShape(.capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
+        .glassEffect(open ? .regular.tint(.white.opacity(0.4)).interactive() : ShioriBar.lightGlass, in: .capsule)
         .glassEffectID("study", in: glass)
-        .glassEffectTransition(settled ? .identity : .materialize)
-        .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        .allowsHitTesting(open)
+        .accessibilityHidden(!open)
         .contextMenu {
             Button("弱项练习", systemImage: "scope") { app.start(.weak, store: store) }
             Button("只练易混假名", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
-        }
-        .task {
-            try? await Task.sleep(for: .milliseconds(500))
-            settled = true
         }
     }
 }

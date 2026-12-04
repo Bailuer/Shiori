@@ -15,15 +15,15 @@ enum WordDimension: String, CaseIterable, Identifiable, Codable {
     var label: String {
         switch self {
         case .form: "字形"
-        case .reading: "読み"
-        case .meaning: "意味"
+        case .reading: "读音"
+        case .meaning: "意思"
         }
     }
 
     var short: String {
         switch self {
-        case .form: "字"
-        case .reading: "読"
+        case .form: "形"
+        case .reading: "读"
         case .meaning: "意"
         }
     }
@@ -38,9 +38,9 @@ enum WordDimension: String, CaseIterable, Identifiable, Codable {
 
     var explanation: String {
         switch self {
-        case .form: "読みと意味から正しい表記（漢字やカタカナ）を選べるか"
-        case .reading: "漢字を見て読み方がわかるか"
-        case .meaning: "単語を見たり聞いたりして意味がわかるか"
+        case .form: "知道读音和意思，能选出正确的写法（汉字或片假名）"
+        case .reading: "看到汉字，知道怎么读"
+        case .meaning: "看到或听到单词，知道意思"
         }
     }
 
@@ -92,18 +92,18 @@ struct Vocab: Identifiable, Hashable {
 
     var posLabel: String {
         switch pos {
-        case "名": "名詞"
-        case "代": "代名詞"
-        case "動5": "動詞（五段）"
-        case "動1": "動詞（一段）"
-        case "動3": "動詞（不規則）"
-        case "い": "い形容詞"
-        case "な": "な形容詞"
-        case "副": "副詞"
-        case "連体": "連体詞"
-        case "接": "接続詞"
-        case "感": "あいさつ"
-        case "数": "数詞"
+        case "名": "名词"
+        case "代": "代词"
+        case "動5": "动词（五段）"
+        case "動1": "动词（一段）"
+        case "動3": "动词（不规则）"
+        case "い": "い形容词"
+        case "な": "な形容词"
+        case "副": "副词"
+        case "連体": "连体词"
+        case "接": "接续词"
+        case "感": "寒暄语"
+        case "数": "数词"
         default: pos
         }
     }
@@ -129,8 +129,8 @@ extension Character {
 enum VocabBook: String, CaseIterable, Identifiable {
     case n5
     var id: String { rawValue }
-    var title: String { "JLPT N5 単語" }
-    var subtitle: String { "字形と読みと意味で覚える基本語彙" }
+    var title: String { "JLPT N5 单词" }
+    var subtitle: String { "分字形、读音、意思记住基础词汇" }
     var coverLabel: String { "N5" }
 }
 

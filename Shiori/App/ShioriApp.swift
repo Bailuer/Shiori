@@ -14,7 +14,7 @@ struct ShioriApp: App {
                 .environment(store)
                 .environment(photos)
                 .environment(app)
-                .environment(\.locale, Locale(identifier: "ja_JP"))
+                .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
                 .onChange(of: store.prefs.speechRate, initial: true) { _, rate in
                     Speaker.shared.rate = Float(rate)
                 }
@@ -45,8 +45,8 @@ final class AppModel {
         if let s = PracticeSession(store: store, focus: focus) {
             session = s
         } else {
-            flash(focus == .confusion ? "まちがえやすい組み合わせはまだありません"
-                  : "今日の学習はすべて終わりました 🎉")
+            flash(focus == .confusion ? "还没有易混淆的组合"
+                  : "今天的学习都完成了 🎉")
         }
     }
 

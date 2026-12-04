@@ -12,7 +12,7 @@ struct WordBookView: View {
     @State private var opened: Vocab?
 
     enum Filter: String, CaseIterable, Identifiable {
-        case learning = "学習中", weak = "苦手", upcoming = "未学習", all = "すべて"
+        case learning = "学习中", weak = "薄弱", upcoming = "未学习", all = "全部"
         var id: String { rawValue }
     }
 
@@ -46,7 +46,7 @@ struct WordBookView: View {
                         .listRowBackground(Color.clear)
                 }
             } header: {
-                Picker("表示", selection: $filter) {
+                Picker("显示", selection: $filter) {
                     ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -75,9 +75,9 @@ struct WordBookView: View {
 
     private var emptyText: String {
         switch filter {
-        case .learning: "まだ単語はありません。かなを覚えていくと、読める単語から自動で出題されます。"
-        case .weak: "苦手な単語はありません。"
-        case .upcoming: "すべての単語を学習しました。"
+        case .learning: "还没有单词。随着假名学会，能读的单词会自动出题。"
+        case .weak: "没有薄弱的单词。"
+        case .upcoming: "所有单词都学过了。"
         case .all: ""
         }
     }
@@ -92,12 +92,12 @@ struct WordBookView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(lib.book.title).font(.system(size: 22, weight: .bold))
                     Text(lib.book.subtitle).font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
-                    Text("学習済み \(started) / \(lib.words.count)　習熟 \(settled)")
+                    Text("已学 \(started) / \(lib.words.count)　熟练 \(settled)")
                         .font(.system(size: 13, weight: .medium, design: .rounded))
                         .foregroundStyle(theme.secondaryInk)
                     if store.dueWordCount > 0 || ready > 0 {
-                        Text([store.dueWordCount > 0 ? "復習 \(store.dueWordCount)" : nil,
-                              ready > 0 ? "出題待ち \(ready)語" : nil].compactMap { $0 }.joined(separator: "　"))
+                        Text([store.dueWordCount > 0 ? "待复习 \(store.dueWordCount)" : nil,
+                              ready > 0 ? "待出题 \(ready) 个" : nil].compactMap { $0 }.joined(separator: "　"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(theme.accent)
                     }
@@ -105,7 +105,7 @@ struct WordBookView: View {
                 .foregroundStyle(theme.ink)
             }
             ProgressLine(value: Double(started) / Double(max(lib.words.count, 1)))
-            Text("読みのかなをすべて覚えた単語から、練習に自動で混ざります。字形、読み、意味は別々に記録され、それぞれ反応の速さで習熟度が決まります。")
+            Text("读音里的假名都学会了的单词，会自动混进练习。字形、读音、意思分别记录，各自按反应速度决定掌握程度。")
                 .font(.system(size: 13))
                 .foregroundStyle(theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
@@ -128,7 +128,7 @@ struct DimensionLegend: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(theme.ink)
                 Spacer()
-                Text("\(total)語").font(.system(size: 12, design: .rounded)).foregroundStyle(theme.secondaryInk)
+                Text("\(total) 个").font(.system(size: 12, design: .rounded)).foregroundStyle(theme.secondaryInk)
             }
             HStack(spacing: 4) {
                 ForEach(Proficiency.allCases) { p in
@@ -187,9 +187,9 @@ struct VocabRow: View {
                     .font(.system(size: 12))
                     .foregroundStyle(theme.secondaryInk)
                     .frame(width: 60)
-                    .accessibilityLabel("かなを覚えると出題されます")
+                    .accessibilityLabel("学会假名后才会出题")
             } else {
-                Text("出題待ち")
+                Text("待出题")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(theme.accent)
                     .frame(width: 60)
@@ -213,7 +213,7 @@ struct VocabBookCover: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("WORDS").font(.system(size: width * 0.12, weight: .heavy)).tracking(1)
                 Spacer()
-                Text("単語").font(KanaFont.mincho(width * 0.2, bold: true))
+                Text("单词").font(KanaFont.mincho(width * 0.2, bold: true))
                 Text(book.coverLabel).font(.system(size: width * 0.3, weight: .heavy, design: .rounded))
             }
             .foregroundStyle(.white)
@@ -245,8 +245,8 @@ struct WordDetailSheet: View {
                             ForEach(word.dimensions) { d in WordMemoryCard(word: word, dimension: d) }
                             masteryButton
                         } else {
-                            Label(store.isUnlocked(word) ? "まだ学習していません。練習の中で自動的に出題されます。"
-                                  : "読みのかなをすべて覚えると、練習の中で出題されます。",
+                            Label(store.isUnlocked(word) ? "还没学过，会在练习中自动出现。"
+                                  : "读音里的假名都学会后，会在练习中出现。",
                                   systemImage: store.isUnlocked(word) ? "clock" : "lock")
                                 .font(.system(size: 14))
                                 .foregroundStyle(theme.secondaryInk)
@@ -260,15 +260,15 @@ struct WordDetailSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("閉じる", systemImage: "xmark") { dismiss() }
+                    Button("关闭", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     let starred = store.starred.contains(word.unitID)
-                    Button(starred ? "ブックマークから外す" : "ブックマークに追加", systemImage: starred ? "star.fill" : "star") {
+                    Button(starred ? "取消收藏" : "加入收藏", systemImage: starred ? "star.fill" : "star") {
                         store.toggleStar(word.unitID)
                     }
                     .tint(starred ? .yellow : theme.ink)
-                    Button("発音", systemImage: "speaker.wave.2") { Speaker.shared.speak(word.speechText) }
+                    Button("发音", systemImage: "speaker.wave.2") { Speaker.shared.speak(word.speechText) }
                 }
             }
         }
@@ -309,7 +309,7 @@ struct WordDetailSheet: View {
             if !similar.isEmpty {
                 Divider().opacity(0.4)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("同じ漢字を使う単語").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.accent)
+                    Text("用同一个汉字的单词").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.accent)
                     ForEach(Array(similar)) { o in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(o.written).font(KanaFont.font(store.prefs.fontStyle, size: 17, bold: false))
@@ -327,11 +327,11 @@ struct WordDetailSheet: View {
     @ViewBuilder
     private var masteryButton: some View {
         if store.isWordMastered(word) {
-            Button("済を取り消す（もう一度出題する）") { store.unmasterWord(word) }
+            Button("取消「斩」（重新出题）") { store.unmasterWord(word) }
                 .font(.system(size: 14))
                 .frame(maxWidth: .infinity)
         } else {
-            Button("済（覚えたので出題しない）") { store.markWordMastered(word) }
+            Button("斩（已经会了，不再出题）") { store.markWordMastered(word) }
                 .font(.system(size: 14))
                 .frame(maxWidth: .infinity)
         }
@@ -359,17 +359,17 @@ struct WordMemoryCard: View {
                         .padding(.vertical, 4)
                         .background(heatColor(p, theme), in: .capsule)
                     Spacer()
-                    Text("段階：\(Stage.label(r.stage))").font(.system(size: 13, weight: .medium))
+                    Text("阶段：\(Stage.label(r.stage))").font(.system(size: 13, weight: .medium))
                 }
                 HStack(spacing: 0) {
-                    metric("正答率", r.accuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
-                    metric("平均反応", r.averageTime.map { String(format: "%.1f秒", $0) } ?? "–")
-                    metric("次の復習", nextReview(r))
+                    metric("正确率", r.accuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
+                    metric("平均反应", r.averageTime.map { String(format: "%.1f 秒", $0) } ?? "–")
+                    metric("下次复习", nextReview(r))
                 }
                 let partners = store.partners(of: word.key(dimension))
                 if !partners.isEmpty {
                     HStack(spacing: 6) {
-                        Text("まちがえた相手").font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+                        Text("曾混淆的对象").font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
                         ForEach(partners.prefix(3), id: \.self) { id in
                             Text(confusionLabel(id))
                                 .font(KanaFont.font(store.prefs.fontStyle, size: 15, bold: false))
@@ -395,9 +395,9 @@ struct WordMemoryCard: View {
     }
 
     private func nextReview(_ r: MemoryRecord) -> String {
-        if r.mastered { return "なし" }
+        if r.mastered { return "无" }
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: cal.startOfDay(for: r.due)).day ?? 0
-        return days <= 0 ? "今日" : (days == 1 ? "明日" : "\(days)日後")
+        return days <= 0 ? "今天" : (days == 1 ? "明天" : "\(days) 天后")
     }
 }

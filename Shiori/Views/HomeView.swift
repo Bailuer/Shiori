@@ -39,7 +39,7 @@ struct HomeView: View {
             }
             Spacer()
             if store.streak > 0 {
-                Label("\(store.streak)日連続", systemImage: "flame.fill")
+                Label("连续 \(store.streak) 天", systemImage: "flame.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .padding(.horizontal, 12)
                     .frame(height: 34)
@@ -75,7 +75,7 @@ struct HomeView: View {
                 Text(store.book.subtitle)
                     .font(.system(size: 18))
                     .foregroundStyle(.white.opacity(0.88))
-                Text("習熟 \(settled)　学習済み \(started) / \(items.count)")
+                Text("熟练 \(settled)　已学 \(started) / \(items.count)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .padding(.top, 2)
@@ -108,9 +108,9 @@ struct HomeView: View {
             .frame(height: 6)
             .animation(.smooth(duration: 0.5), value: value)
             HStack {
-                Text("今日 \(done)個")
+                Text("今天 \(done) 个")
                 Spacer()
-                Text(left > 0 ? "残り \(left)個" : "完了")
+                Text(left > 0 ? "还剩 \(left) 个" : "完成")
             }
             .font(.system(size: 12, weight: .semibold).monospacedDigit())
             .foregroundStyle(.white.opacity(0.72))

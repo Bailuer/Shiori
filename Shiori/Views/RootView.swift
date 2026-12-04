@@ -22,7 +22,7 @@ struct RootView: View {
                 .environment(store)
                 .environment(photos)
                 .environment(app)
-                .environment(\.locale, Locale(identifier: "ja_JP"))
+                .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
         }
         .overlay(alignment: .top) {
             if let t = app.toast {

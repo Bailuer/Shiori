@@ -96,7 +96,7 @@ struct WordSpeakButton: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("発音を聞く")
+        .accessibilityLabel("听发音")
     }
 }
 
@@ -205,7 +205,7 @@ struct WordChoiceExercise: View {
         case .wordListening:
             VStack(spacing: 10) {
                 SpeakButton(text: word.speechText)
-                caption("聞こえた単語の意味は？")
+                caption("听到的单词是什么意思？")
             }
             .frame(maxWidth: .infinity)
         case .wordFromMeaning:
@@ -214,20 +214,20 @@ struct WordChoiceExercise: View {
                     .font(.system(size: 34, weight: .medium))
                     .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                caption("日本語で言うと？（\(word.posLabel)）")
+                caption("用日语怎么说？（\(word.posLabel)）")
             }
         default:
             switch dimension {
             case .meaning:
                 VStack(alignment: .leading, spacing: 8) {
                     WordHeading(word: word, size: 76, showReading: ex.hint)
-                    caption(ex.kind == .wordConfusion ? "以前まちがえた組み合わせです。意味は？" : "意味は？")
+                    caption(ex.kind == .wordConfusion ? "之前混淆过的组合。意思是？" : "意思是？")
                 }
             case .reading:
                 VStack(alignment: .leading, spacing: 8) {
                     WordHeading(word: word, size: 76, showReading: false)
                     if ex.hint { meaningHint }
-                    caption(ex.kind == .wordConfusion ? "以前まちがえた組み合わせです。読み方は？" : "読み方は？")
+                    caption(ex.kind == .wordConfusion ? "之前混淆过的组合。怎么读？" : "怎么读？")
                 }
             case .form:
                 formPrompt
@@ -252,8 +252,8 @@ struct WordChoiceExercise: View {
                 SpeakButton(text: word.speechText).frame(maxWidth: .infinity)
             }
             if ex.hint { meaningHint }
-            caption(ex.kind == .wordConfusion ? "以前まちがえた組み合わせです。正しい表記は？"
-                    : (word.hasKanji ? "漢字で書くと？" : "正しいつづりは？"))
+            caption(ex.kind == .wordConfusion ? "之前混淆过的组合。正确的写法是？"
+                    : (word.hasKanji ? "汉字怎么写？" : "正确的拼写是？"))
         }
     }
 
@@ -343,11 +343,11 @@ struct WordTypingExercise: View {
                 if exercise.hint {
                     Text(word.meaning).font(.system(size: 17, weight: .medium)).foregroundStyle(theme.ink.opacity(0.75))
                 }
-                Text("読み方をローマ字で入力")
+                Text("用罗马音输入读法")
                     .font(.system(size: 14, weight: .medium)).foregroundStyle(theme.secondaryInk)
             }
 
-            TextField("ローマ字", text: $text)
+            TextField("罗马音", text: $text)
                 .font(.system(size: 30, weight: .regular, design: .rounded))
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.never)
@@ -398,10 +398,10 @@ struct VocabReveal: View {
                 Text(word.romaji).font(.system(size: 14, design: .rounded)).foregroundStyle(theme.secondaryInk)
             }
             if !outcome.correct, let mine = yourAnswer {
-                Text("あなた：\(mine)").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.hex(0xEF4B3C))
+                Text("你的答案：\(mine)").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.hex(0xEF4B3C))
             }
             if let pair = outcome.noted, pair.count == 2 {
-                Label("「\(confusionLabel(pair[0]))」と「\(confusionLabel(pair[1]))」をまちがえやすい組み合わせとして記録しました。あとで集中的に練習します。",
+                Label("已把「\(confusionLabel(pair[0]))」和「\(confusionLabel(pair[1]))」记为易混淆组合，之后会集中练习。",
                       systemImage: "arrow.left.arrow.right")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.secondaryInk)
@@ -416,7 +416,7 @@ struct VocabReveal: View {
                 Spacer(minLength: 0)
             }
             Button(action: more) {
-                Label("詳しく見る", systemImage: "info.circle").font(.system(size: 14, weight: .medium))
+                Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .medium))
             }
             .buttonStyle(.plain)
             .foregroundStyle(theme.accent)
@@ -429,7 +429,7 @@ struct VocabReveal: View {
     private var yourAnswer: String? {
         if let t = outcome.typed { return t }
         if let id = outcome.chosenID { return exercise.options.first { $0.id == id }?.label }
-        return outcome.gaveUp ? "わからない" : nil
+        return outcome.gaveUp ? "不知道" : nil
     }
 }
 

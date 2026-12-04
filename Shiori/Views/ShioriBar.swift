@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The bottom bar: tabs, study button and search merged into one Liquid Glass row (Apple Music style).
 ///
-/// - Home: `[tabs (collapsed)] [学習を始める] [search]`. Tapping the collapsed tabs expands them,
-///   replacing 学習を始める; choosing ホーム collapses them again.
+/// - Home: `[tabs (collapsed)] [开始学习] [search]`. Tapping the collapsed tabs expands them,
+///   replacing 开始学习; choosing ホーム collapses them again.
 /// - 五十音 / ライブラリ: `[ホーム 五十音 ライブラリ] [search]`
 /// - Search: `[back to previous tab] [search field]`
 struct ShioriBar: View {
@@ -70,7 +70,7 @@ struct ShioriBar: View {
         .buttonStyle(.plain)
         .glassEffect(Self.lightGlass, in: .circle)
         .glassEffectID("tabs", in: glass)
-        .accessibilityLabel(app.tab == .search ? "戻る" : "タブ")
+        .accessibilityLabel(app.tab == .search ? "返回" : "标签")
     }
 
     private var tabCapsule: some View {
@@ -112,7 +112,7 @@ struct ShioriBar: View {
         Button {
             app.start(.auto, store: store)
         } label: {
-            Label("学習を始める", systemImage: "play.fill")
+            Label("开始学习", systemImage: "play.fill")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.black)
                 .lineLimit(1)
@@ -124,8 +124,8 @@ struct ShioriBar: View {
         .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: .capsule)
         .glassEffectID("study", in: glass)
         .contextMenu {
-            Button("弱点ドリル", systemImage: "scope") { app.start(.weak, store: store) }
-            Button("まちがえやすいかなだけ", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
+            Button("弱项练习", systemImage: "scope") { app.start(.weak, store: store) }
+            Button("只练易混假名", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
         }
     }
 
@@ -148,7 +148,7 @@ struct ShioriBar: View {
         .buttonStyle(.plain)
         .glassEffect(Self.lightGlass, in: .circle)
         .glassEffectID("search", in: glass)
-        .accessibilityLabel("検索")
+        .accessibilityLabel("搜索")
     }
 
     private var searchField: some View {
@@ -156,7 +156,7 @@ struct ShioriBar: View {
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("ローマ字、かな、単語、意味", text: $app.searchQuery)
+            TextField("罗马音、假名、单词、中文意思", text: $app.searchQuery)
                 .focused($searchFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -168,7 +168,7 @@ struct ShioriBar: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("消去")
+                .accessibilityLabel("清除")
             }
         }
         .font(.system(size: 17))
@@ -190,10 +190,10 @@ extension AppTab {
 
     var label: String {
         switch self {
-        case .home: "ホーム"
+        case .home: "首页"
         case .kana: "五十音"
-        case .library: "ライブラリ"
-        case .search: "検索"
+        case .library: "资料库"
+        case .search: "搜索"
         }
     }
 

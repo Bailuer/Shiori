@@ -112,7 +112,7 @@ extension Theme {
     /// The theme that follows the home photo.
     static func photo(_ p: PhotoPalette) -> Theme {
         let mesh = p.mesh.map(\.color)
-        return Theme(id: "photo", name: "写真", reading: "しゃしん", romaji: "SHASHIN",
+        return Theme(id: "photo", name: "照片", reading: "しゃしん", romaji: "SHASHIN",
                      mesh: mesh, dunes: [mesh[6], mesh[7], mesh[8]], moon: mesh[1],
                      accent: p.accent.color, dark: p.dark)
     }

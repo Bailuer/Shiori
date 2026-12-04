@@ -43,23 +43,23 @@ enum ExerciseKind: String, Equatable {
 
     var title: String {
         switch self {
-        case .intro: "はじめまして"
-        case .kanaToRomaji: "読みを選ぶ"
-        case .romajiToKana: "かなを選ぶ"
-        case .listening: "聞いて選ぶ"
-        case .recall: "読みを入力"
-        case .confusion: "まちがえやすいかな"
-        case .wordReading: "単語を読む"
-        case .counterpart: "ひらがな ↔ カタカナ"
-        case .dictation: "単語の聞き取り"
-        case .wordIntro: "新しい単語"
-        case .wordMeaning: "意味を選ぶ"
-        case .wordFromMeaning: "単語を選ぶ"
-        case .wordListening: "聞いて意味を選ぶ"
-        case .wordReadingChoice: "読み方を選ぶ"
-        case .wordReadingInput: "読み方を入力"
-        case .wordForm: "表記を選ぶ"
-        case .wordConfusion: "まちがえやすい単語"
+        case .intro: "初次见面"
+        case .kanaToRomaji: "选读音"
+        case .romajiToKana: "选假名"
+        case .listening: "听音选择"
+        case .recall: "输入读音"
+        case .confusion: "易混假名"
+        case .wordReading: "读单词"
+        case .counterpart: "平假名 ↔ 片假名"
+        case .dictation: "单词听写"
+        case .wordIntro: "新单词"
+        case .wordMeaning: "选意思"
+        case .wordFromMeaning: "选单词"
+        case .wordListening: "听音选意思"
+        case .wordReadingChoice: "选读法"
+        case .wordReadingInput: "输入读法"
+        case .wordForm: "选写法"
+        case .wordConfusion: "易混单词"
         }
     }
 
@@ -126,7 +126,7 @@ struct Exercise: Identifiable, Equatable {
     var unitID: String { vocab?.unitID ?? item?.id ?? "" }
 
     var title: String {
-        if kind == .wordForm, let v = vocab { return v.hasKanji ? "漢字を選ぶ" : "つづりを選ぶ" }
+        if kind == .wordForm, let v = vocab { return v.hasKanji ? "选汉字" : "选拼写" }
         return kind.title
     }
 

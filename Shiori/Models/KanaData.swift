@@ -62,8 +62,8 @@ struct RuleNote: Decodable, Hashable, Identifiable {
 enum Script: String, Codable, CaseIterable, Identifiable {
     case hiragana, katakana
     var id: String { rawValue }
-    var label: String { self == .hiragana ? "ひらがな" : "カタカナ" }
-    var short: String { self == .hiragana ? "ひら" : "カタ" }
+    var label: String { self == .hiragana ? "平假名" : "片假名" }
+    var short: String { self == .hiragana ? "平" : "片" }
 }
 
 enum KanaGroup: String, Codable, CaseIterable {
@@ -72,8 +72,8 @@ enum KanaGroup: String, Codable, CaseIterable {
     var label: String {
         switch self {
         case .seion: "清音"
-        case .dakuon: "濁音"
-        case .handakuon: "半濁音"
+        case .dakuon: "浊音"
+        case .handakuon: "半浊音"
         case .yoon: "拗音"
         case .special: "特殊音"
         }
@@ -126,17 +126,17 @@ enum Book: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .hiragana: "ひらがな"
-        case .katakana: "カタカナ"
-        case .all: "五十音まるごと"
+        case .hiragana: "平假名"
+        case .katakana: "片假名"
+        case .all: "五十音全部"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .hiragana: "清音、濁音、拗音"
-        case .katakana: "清音、濁音、拗音、外来語の音"
-        case .all: "ひらがな＋カタカナ"
+        case .hiragana: "清音、浊音、拗音"
+        case .katakana: "清音、浊音、拗音、外来语音"
+        case .all: "平假名＋片假名"
         }
     }
 

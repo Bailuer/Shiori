@@ -12,14 +12,14 @@ struct LibraryView: View {
             List {
                 Section {
                     row("教材", "books.vertical", detail: store.book.title) { BookPickerView() }
-                    row("単語帳", "character.book.closed",
+                    row("单词本", "character.book.closed",
                         detail: "\(store.wordsStarted) / \(VocabLibrary.shared.words.count)") { WordBookView() }
-                    row("ブックマーク", "star", detail: store.starred.isEmpty ? nil : "\(store.starred.count)") { StarredView() }
-                    row("まちがえやすい組み合わせ", "arrow.left.arrow.right",
-                        detail: store.allConfusionCount == 0 ? nil : "\(store.allConfusionCount)組") { ConfusionView() }
-                    row("統計", "chart.bar.xaxis") { StatsView() }
-                    row("発音と表記のルール", "text.book.closed") { RuleNotesView() }
-                    row("設定", "gearshape") { SettingsView() }
+                    row("收藏", "star", detail: store.starred.isEmpty ? nil : "\(store.starred.count)") { StarredView() }
+                    row("易混淆组合", "arrow.left.arrow.right",
+                        detail: store.allConfusionCount == 0 ? nil : "\(store.allConfusionCount) 组") { ConfusionView() }
+                    row("统计", "chart.bar.xaxis") { StatsView() }
+                    row("发音与书写规则", "text.book.closed") { RuleNotesView() }
+                    row("设置", "gearshape") { SettingsView() }
                 }
                 .listRowBackground(Color.clear)
 
@@ -29,7 +29,7 @@ struct LibraryView: View {
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                 } header: {
-                    Text("最近学習したかな")
+                    Text("最近学过的假名")
                         .font(.system(size: 24, weight: .bold))
                         .foregroundStyle(theme.ink)
                         .textCase(nil)
@@ -39,7 +39,7 @@ struct LibraryView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-            .navigationTitle("ライブラリ")
+            .navigationTitle("资料库")
         }
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
     }
@@ -70,7 +70,7 @@ struct LibraryView: View {
             .compactMap { KanaLibrary.shared.item($0.key) }
             .prefix(12)
         if recent.isEmpty {
-            Text("まだ学習したかなはありません。ホームの ▶ から始めましょう。")
+            Text("还没有学过的假名。从首页的 ▶ 开始吧。")
                 .font(.system(size: 15))
                 .foregroundStyle(theme.secondaryInk)
                 .padding(.vertical, 12)
@@ -158,7 +158,7 @@ struct BookPickerView: View {
                                     .foregroundStyle(theme.secondaryInk)
                             }
                             Spacer()
-                            Text(store.prefs.modeVocab ? "自動" : "オフ")
+                            Text(store.prefs.modeVocab ? "自动" : "关闭")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(store.prefs.modeVocab ? theme.accent : theme.secondaryInk)
                         }
@@ -168,9 +168,9 @@ struct BookPickerView: View {
                     .listRowBackground(Color.clear)
                 }
             } header: {
-                Text("単語帳").font(.system(size: 20, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+                Text("单词本").font(.system(size: 20, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
             } footer: {
-                Text("単語は選ばなくても、読みのかなを覚えたものから練習に自動で混ざります。")
+                Text("单词不用自己选，读音里的假名都会了，就会自动混进练习。")
                     .font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
             }
         }
@@ -218,8 +218,8 @@ struct StarredView: View {
         let words = store.starredWords
         Group {
             if items.isEmpty && words.isEmpty {
-                ContentUnavailableView("ブックマークはまだありません", systemImage: "star",
-                                       description: Text("学習中に右上の ☆ をタップすると、ここに追加されます。"))
+                ContentUnavailableView("还没有收藏", systemImage: "star",
+                                       description: Text("学习时点右上角的 ☆，就会加到这里。"))
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -243,7 +243,7 @@ struct StarredView: View {
             }
         }
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-        .navigationTitle("ブックマーク")
+        .navigationTitle("收藏")
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
         .sheet(item: $openedWord) { WordDetailSheet(word: $0).themed().environment(store) }
     }
@@ -261,7 +261,7 @@ struct ConfusionView: View {
         let wordPairs = store.wordConfusionPairs
         List {
             Section {
-                Text("実際に答えを間違えた組み合わせを記録しています。練習中に自動で辨別ドリルが出題され、素早く正解すると記録が減っていきます。")
+                Text("这里记录的是你真正答错过的组合。练习中会自动出辨别题，答得又快又对，记录就会慢慢减少。")
                     .font(.system(size: 14))
                     .foregroundStyle(theme.secondaryInk)
                     .listRowBackground(Color.clear)
@@ -269,7 +269,7 @@ struct ConfusionView: View {
                     Button {
                         app.start(.confusion, store: store)
                     } label: {
-                        Label("まちがえやすいものだけ練習", systemImage: "play.fill")
+                        Label("只练易混淆的", systemImage: "play.fill")
                             .font(.system(size: 17, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
@@ -280,8 +280,8 @@ struct ConfusionView: View {
                 }
             }
             if pairs.isEmpty && wordPairs.isEmpty {
-                ContentUnavailableView("まだ記録はありません", systemImage: "checkmark.seal",
-                                       description: Text("間違えた組み合わせがここに表示されます"))
+                ContentUnavailableView("还没有记录", systemImage: "checkmark.seal",
+                                       description: Text("答错过的组合会显示在这里"))
                     .listRowBackground(Color.clear)
             }
             if !wordPairs.isEmpty {
@@ -291,7 +291,7 @@ struct ConfusionView: View {
                             .listRowBackground(Color.clear)
                     }
                 } header: {
-                    Text("単語と漢字").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+                    Text("单词和汉字").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
                 }
             }
             if !pairs.isEmpty {
@@ -303,8 +303,8 @@ struct ConfusionView: View {
                         pairGlyph(p.b)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(p.stat.count)回").font(.system(size: 17, weight: .semibold, design: .rounded))
-                            Text("累計 \(p.stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+                            Text("\(p.stat.count) 次").font(.system(size: 17, weight: .semibold, design: .rounded))
+                            Text("累计 \(p.stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
                         }
                         .foregroundStyle(theme.ink)
                     }
@@ -316,7 +316,7 @@ struct ConfusionView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-        .navigationTitle("まちがえやすい組み合わせ")
+        .navigationTitle("易混淆组合")
     }
 
     private func pairGlyph(_ k: KanaItem) -> some View {
@@ -345,27 +345,27 @@ struct StatsView: View {
             .padding(16)
         }
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-        .navigationTitle("統計")
+        .navigationTitle("统计")
     }
 
     private var overview: some View {
         let t = store.today
         return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 20) {
             GridRow {
-                stat("今日の解答", "\(t.reviewed)", "問", "checkmark.circle", .orange)
-                stat("今日の学習時間", "\(Int(t.seconds / 60))", "分", "clock", .pink)
+                stat("今天答题", "\(t.reviewed)", "题", "checkmark.circle", .orange)
+                stat("今天学习时长", "\(Int(t.seconds / 60))", "分钟", "clock", .pink)
             }
             GridRow {
-                stat("正答率", store.overallAccuracy.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%", "target", .green)
-                stat("平均反応時間", store.averageReaction.map { String(format: "%.1f", $0) } ?? "–", "秒", "bolt", .yellow)
+                stat("正确率", store.overallAccuracy.map { "\(Int(($0 * 100).rounded()))" } ?? "–", "%", "target", .green)
+                stat("平均反应时间", store.averageReaction.map { String(format: "%.1f", $0) } ?? "–", "秒", "bolt", .yellow)
             }
             GridRow {
-                stat("学習したかな", "\(store.totalLearned)", "個", "character.book.closed", .blue)
-                stat("学習した単語", "\(store.wordsStarted)", "語", "text.book.closed", .teal)
+                stat("学过的假名", "\(store.totalLearned)", "个", "character.book.closed", .blue)
+                stat("学过的单词", "\(store.wordsStarted)", "个", "text.book.closed", .teal)
             }
             GridRow {
-                stat("習熟した単語", "\(store.wordsSettled)", "語", "checkmark.seal", .mint)
-                stat("累計学習時間", "\(Int(store.totalSeconds / 60))", "分", "clock.fill", .purple)
+                stat("熟练的单词", "\(store.wordsSettled)", "个", "checkmark.seal", .mint)
+                stat("累计学习时长", "\(Int(store.totalSeconds / 60))", "分钟", "clock.fill", .purple)
             }
         }
         .contentCard(theme)
@@ -390,16 +390,16 @@ struct StatsView: View {
     private var chart: some View {
         let data = store.lastDays(7)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("過去7日間").font(.system(size: 18, weight: .bold)).foregroundStyle(theme.ink)
+            Text("最近 7 天").font(.system(size: 18, weight: .bold)).foregroundStyle(theme.ink)
             Chart {
                 ForEach(data, id: \.date) { d in
-                    BarMark(x: .value("日付", d.date, unit: .day), y: .value("数", d.stat.correct))
-                        .foregroundStyle(by: .value("種類", "正解"))
-                    BarMark(x: .value("日付", d.date, unit: .day), y: .value("数", d.stat.reviewed - d.stat.correct))
-                        .foregroundStyle(by: .value("種類", "不正解"))
+                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("数量", d.stat.correct))
+                        .foregroundStyle(by: .value("类型", "答对"))
+                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("数量", d.stat.reviewed - d.stat.correct))
+                        .foregroundStyle(by: .value("类型", "答错"))
                 }
             }
-            .chartForegroundStyleScale(["正解": theme.accent, "不正解": theme.accent.opacity(0.3)])
+            .chartForegroundStyleScale(["答对": theme.accent, "答错": theme.accent.opacity(0.3)])
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day)) { _ in
                     AxisValueLabel(format: .dateTime.weekday(.narrow))
@@ -412,10 +412,10 @@ struct StatsView: View {
 
     private var levels: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("習熟度（\(store.book.title)）").font(.system(size: 18, weight: .bold)).foregroundStyle(theme.ink)
+            Text("掌握程度（\(store.book.title)）").font(.system(size: 18, weight: .bold)).foregroundStyle(theme.ink)
             HeatLegend(items: store.bookItems)
                 .padding(-14)
-            Text("段階：出会い → 識別（選択）→ 想起（入力）→ 読解（単語）")
+            Text("阶段：初识 → 辨认（选择）→ 回忆（输入）→ 阅读（单词）")
                 .font(.system(size: 12))
                 .foregroundStyle(theme.secondaryInk)
         }
@@ -461,8 +461,8 @@ struct WordConfusionRow: View {
                     .foregroundStyle(theme.accent)
             }
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(stat.count)回").font(.system(size: 17, weight: .semibold, design: .rounded))
-                Text("累計 \(stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+                Text("\(stat.count) 次").font(.system(size: 17, weight: .semibold, design: .rounded))
+                Text("累计 \(stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
             }
             .foregroundStyle(theme.ink)
         }

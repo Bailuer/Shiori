@@ -12,7 +12,7 @@ struct KanaDetailView: View {
     @State private var tab: Tab = .words
     @State private var opened: KanaItem?
 
-    enum Tab: String, CaseIterable { case words = "例語", similar = "似た字", pair = "対応" }
+    enum Tab: String, CaseIterable { case words = "例词", similar = "形近字", pair = "对应" }
 
     private var lib: KanaLibrary { .shared }
     private var counterpart: KanaItem? { lib.item(item.counterpartID) }
@@ -115,7 +115,7 @@ struct KanaDetailView: View {
             }
             Divider().opacity(0.4)
             VStack(alignment: .leading, spacing: 6) {
-                Text("発音のポイント")
+                Text("发音要点")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(theme.accent)
                 Text(item.tip)
@@ -165,7 +165,7 @@ struct KanaDetailView: View {
     @ViewBuilder
     private var wordsList: some View {
         if item.words.isEmpty {
-            Text("現代の日本語ではほとんど単独で使われないかなです。")
+            Text("现代日语里几乎不单独使用这个假名。")
                 .font(.system(size: 15))
                 .foregroundStyle(theme.secondaryInk)
         } else {
@@ -210,12 +210,12 @@ struct KanaDetailView: View {
     private var similarList: some View {
         let sims = item.similar.compactMap { lib.item(kana: $0) }
         if sims.isEmpty {
-            Text("特にまぎらわしいかなはありません。")
+            Text("没有特别容易混淆的假名。")
                 .font(.system(size: 15))
                 .foregroundStyle(theme.secondaryInk)
         } else {
             VStack(alignment: .leading, spacing: 14) {
-                Text("形が似ているので注意：")
+                Text("形状相似，注意区分：")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.secondaryInk)
                 HStack(spacing: 12) {
@@ -256,7 +256,7 @@ struct KanaDetailView: View {
                 pairColumn(k)
             }
         } else {
-            Text("外来語用のカタカナの組み合わせで、対応するひらがなはありません。")
+            Text("这是外来语专用的片假名组合，没有对应的平假名。")
                 .font(.system(size: 15))
                 .foregroundStyle(theme.secondaryInk)
         }
@@ -296,15 +296,15 @@ struct KanaDetailSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("閉じる", systemImage: "xmark") { dismiss() }
+                    Button("关闭", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(store.starred.contains(item.id) ? "ブックマークから外す" : "ブックマークに追加",
+                    Button(store.starred.contains(item.id) ? "取消收藏" : "加入收藏",
                            systemImage: store.starred.contains(item.id) ? "star.fill" : "star") {
                         store.toggleStar(item.id)
                     }
                     .tint(store.starred.contains(item.id) ? .yellow : theme.ink)
-                    Button("発音", systemImage: "speaker.wave.2") { Speaker.shared.speak(item.speechText) }
+                    Button("发音", systemImage: "speaker.wave.2") { Speaker.shared.speak(item.speechText) }
                 }
             }
         }
@@ -331,23 +331,23 @@ struct MemoryCard: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
                         .background(heatColor(p, theme), in: .capsule)
-                    Text("段階：\(Stage.label(r.stage))")
+                    Text("阶段：\(Stage.label(r.stage))")
                         .font(.system(size: 14, weight: .medium))
                     Spacer()
                     if r.mastered {
-                        Button("済を取り消す") { store.unmaster(item.id) }
+                        Button("取消「斩」") { store.unmaster(item.id) }
                             .font(.system(size: 13))
                     }
                 }
                 HStack(spacing: 0) {
-                    metric("正答率", r.accuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
-                    metric("平均反応", r.averageTime.map { String(format: "%.1f秒", $0) } ?? "–")
-                    metric("次の復習", nextReview(r))
+                    metric("正确率", r.accuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
+                    metric("平均反应", r.averageTime.map { String(format: "%.1f 秒", $0) } ?? "–")
+                    metric("下次复习", nextReview(r))
                 }
                 let partners = store.partners(of: item.id).compactMap { KanaLibrary.shared.item($0) }
                 if !partners.isEmpty {
                     HStack(spacing: 6) {
-                        Text("まちがえた相手").font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+                        Text("曾混淆的对象").font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
                         ForEach(partners) { k in
                             Text(k.kana)
                                 .font(KanaFont.font(store.prefs.fontStyle, size: 20))
@@ -372,9 +372,9 @@ struct MemoryCard: View {
     }
 
     private func nextReview(_ r: MemoryRecord) -> String {
-        if r.mastered { return "なし" }
+        if r.mastered { return "无" }
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: cal.startOfDay(for: r.due)).day ?? 0
-        return days <= 0 ? "今日" : (days == 1 ? "明日" : "\(days)日後")
+        return days <= 0 ? "今天" : (days == 1 ? "明天" : "\(days) 天后")
     }
 }

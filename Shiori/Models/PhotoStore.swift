@@ -221,7 +221,7 @@ final class PhotoStore {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else {
-                status = code == 401 ? "Access Key が無効です" : "Unsplash エラー (\(code))"
+                status = code == 401 ? "Access Key 无效" : "Unsplash 出错 (\(code))"
                 return
             }
             let photos = try JSONDecoder().decode([APIPhoto].self, from: data).compactMap { p -> ShioriPhoto? in
@@ -248,7 +248,7 @@ final class PhotoStore {
             }
             persist()
         } catch {
-            status = "写真を取得できませんでした"
+            status = "没能获取照片"
         }
     }
 }

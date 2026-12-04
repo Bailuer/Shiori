@@ -21,7 +21,7 @@ struct KanaMapView: View {
                     HeatLegend(items: items)
 
                     section([.seion], title: KanaGroup.seion.label, columns: 5)
-                    section([.dakuon, .handakuon], title: "濁音と半濁音", columns: 5)
+                    section([.dakuon, .handakuon], title: "浊音和半浊音", columns: 5)
                     section([.yoon], title: KanaGroup.yoon.label, columns: 3)
                     if script == .katakana { section([.special], title: KanaGroup.special.label, columns: 4) }
                 }
@@ -38,7 +38,7 @@ struct KanaMapView: View {
                     } label: {
                         Image(systemName: "text.book.closed")
                     }
-                    .accessibilityLabel("発音と表記のルール")
+                    .accessibilityLabel("发音与书写规则")
                 }
             }
         }
@@ -144,7 +144,7 @@ struct HeatLegend: View {
                     }
                 }
             }
-            Text("正答率と反応時間から判定。速く正確に答えるほど濃くなります。")
+            Text("根据正确率和反应时间判断，答得越快越准，颜色越深。")
                 .font(.system(size: 12))
                 .foregroundStyle(theme.secondaryInk)
         }
@@ -171,7 +171,7 @@ struct RuleNotesView: View {
             .padding(20)
         }
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-        .navigationTitle("発音と表記のルール")
+        .navigationTitle("发音与书写规则")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

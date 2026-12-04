@@ -29,7 +29,7 @@ struct SearchView: View {
                             .listRowBackground(Color.clear)
                         }
                     } header: {
-                        Text("カテゴリ")
+                        Text("分类")
                     }
                 } else {
                     let kana = kanaResults(q)
@@ -40,7 +40,7 @@ struct SearchView: View {
                             .listRowBackground(Color.clear)
                     }
                     if !kana.isEmpty {
-                        Section("かな") {
+                        Section("假名") {
                             ForEach(kana) { item in
                                 Button { opened = item } label: { KanaRow(item: item) }
                                     .buttonStyle(.plain)
@@ -49,7 +49,7 @@ struct SearchView: View {
                         }
                     }
                     if !vocab.isEmpty {
-                        Section("単語帳") {
+                        Section("单词本") {
                             ForEach(vocab) { w in
                                 Button { openedWord = w } label: { VocabRow(word: w) }
                                     .buttonStyle(.plain)
@@ -58,7 +58,7 @@ struct SearchView: View {
                         }
                     }
                     if !words.isEmpty {
-                        Section("例語") {
+                        Section("例词") {
                             ForEach(words) { w in
                                 Button { Speaker.shared.speak(w.w) } label: { WordRow(word: w) }
                                     .buttonStyle(.plain)
@@ -72,7 +72,7 @@ struct SearchView: View {
             .scrollContentBackground(.hidden)
             .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
             .scrollDismissesKeyboard(.immediately)
-            .navigationTitle("検索")
+            .navigationTitle("搜索")
         }
         .sheet(item: $opened) { KanaDetailSheet(item: $0).themed().environment(store) }
         .sheet(item: $openedWord) { WordDetailSheet(word: $0).themed().environment(store) }

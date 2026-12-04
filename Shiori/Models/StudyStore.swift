@@ -9,9 +9,9 @@ enum SpeedGrade: Int, Codable, Comparable {
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     var label: String {
         switch self {
-        case .fast: "速い"
-        case .ok: "ふつう"
-        case .slow: "ゆっくり"
+        case .fast: "快"
+        case .ok: "一般"
+        case .slow: "慢"
         }
     }
 }
@@ -36,12 +36,12 @@ enum Proficiency: Int, CaseIterable, Comparable, Identifiable {
 
     var label: String {
         switch self {
-        case .new: "未学習"
-        case .unlearned: "未習得"
-        case .fragile: "うろ覚え"
+        case .new: "未学习"
+        case .unlearned: "未掌握"
+        case .fragile: "模糊"
         case .basic: "基本"
-        case .familiar: "習熟"
-        case .fluent: "定着"
+        case .familiar: "熟练"
+        case .fluent: "牢记"
         }
     }
 
@@ -70,11 +70,11 @@ struct Attempt: Codable, Equatable {
 enum Stage {
     static func label(_ s: Int) -> String {
         switch s {
-        case ...0: "未学習"
-        case 1: "出会い"
-        case 2: "識別"
-        case 3: "想起"
-        default: "読解"
+        case ...0: "未学习"
+        case 1: "初识"
+        case 2: "辨认"
+        case 3: "回忆"
+        default: "阅读"
         }
     }
 }
@@ -166,9 +166,9 @@ enum KanaFontStyle: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .mincho: "明朝"
-        case .gothic: "ゴシック"
-        case .rounded: "丸ゴシック"
+        case .mincho: "明朝体"
+        case .gothic: "黑体"
+        case .rounded: "圆体"
         }
     }
 }

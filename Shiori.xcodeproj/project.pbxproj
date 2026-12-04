@@ -98,10 +98,10 @@
 				};
 			};
 			buildConfigurationList = A1000000000000000000000B /* Build configuration list for PBXProject "Shiori" */;
-			developmentRegion = ja;
+			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				ja,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = A10000000000000000000004;

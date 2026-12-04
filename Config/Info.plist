@@ -4,7 +4,7 @@
 <dict>
 	<key>CFBundleLocalizations</key>
 	<array>
-		<string>ja</string>
+		<string>zh-Hans</string>
 	</array>
 	<key>UnsplashAccessKey</key>
 	<string>$(UNSPLASH_ACCESS_KEY)</string>

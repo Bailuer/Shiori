@@ -22,7 +22,7 @@ struct SettingsView: View {
                             [0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.5, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1],
                         ], colors: t.mesh)
                     }
-                    Text("写真").font(KanaFont.mincho(17)).foregroundStyle(.white)
+                    Text("照片").font(KanaFont.mincho(17)).foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.4), radius: 3)
                 }
                 .frame(width: 76, height: 100)
@@ -39,37 +39,37 @@ struct SettingsView: View {
         @Bindable var store = store
         Form {
             Section {
-                Picker("1ラウンドの問題数", selection: $store.prefs.roundSize) {
-                    ForEach([10, 20, 30, 50], id: \.self) { Text("\($0)問").tag($0) }
+                Picker("每轮题数", selection: $store.prefs.roundSize) {
+                    ForEach([10, 20, 30, 50], id: \.self) { Text("\($0) 题").tag($0) }
                 }
-                Picker("1日の新しいかな", selection: $store.prefs.dailyNew) {
-                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0)個").tag($0) }
+                Picker("每天新假名", selection: $store.prefs.dailyNew) {
+                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0) 个").tag($0) }
                 }
-                Picker("1日の新しい単語", selection: $store.prefs.dailyNewWords) {
-                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0)語").tag($0) }
+                Picker("每天新单词", selection: $store.prefs.dailyNewWords) {
+                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0) 个").tag($0) }
                 }
-                Toggle("自動で発音", isOn: $store.prefs.autoPlay)
+                Toggle("自动发音", isOn: $store.prefs.autoPlay)
             } header: {
-                Text("学習")
+                Text("学习")
             } footer: {
-                Text("次に何を練習するかは、記憶の状態から自動で決まります。復習、新しいかな、新しい単語、まちがえやすい組み合わせが混ざって出題されます。")
+                Text("下一题练什么，由记忆状态自动决定。复习、新假名、新单词和易混淆组合会混在一起出。")
             }
 
             Section {
-                Toggle("ローマ字 → かな", isOn: $store.prefs.modeReverse)
-                Toggle("音声 → かな", isOn: $store.prefs.modeListening)
-                Toggle("単語を読む", isOn: $store.prefs.modeWords)
-                Toggle("単語の聞き取り", isOn: $store.prefs.modeDictation)
-                Toggle("ひらがな ↔ カタカナ", isOn: $store.prefs.modeCounterpart)
-                Toggle("単語帳（JLPT N5）", isOn: $store.prefs.modeVocab)
+                Toggle("罗马音 → 假名", isOn: $store.prefs.modeReverse)
+                Toggle("听音 → 假名", isOn: $store.prefs.modeListening)
+                Toggle("读单词", isOn: $store.prefs.modeWords)
+                Toggle("单词听写", isOn: $store.prefs.modeDictation)
+                Toggle("平假名 ↔ 片假名", isOn: $store.prefs.modeCounterpart)
+                Toggle("单词本（JLPT N5）", isOn: $store.prefs.modeVocab)
             } header: {
-                Text("出題形式")
+                Text("题型")
             } footer: {
-                Text("「かな → 読み」「読みを入力」「まちがえやすいかな」は常に出題されます。単語帳は、読みのかなを覚えた単語から字形、読み、意味の3つに分けて出題されます。")
+                Text("「假名 → 读音」「输入读音」「易混假名」一直会出。单词本里，读音的假名都会了的单词才会出，分字形、读音、意思三项考。")
             }
 
-            Section("かなのフォント") {
-                Picker("フォント", selection: $store.prefs.fontStyle) {
+            Section("假名字体") {
+                Picker("字体", selection: $store.prefs.fontStyle) {
                     ForEach(KanaFontStyle.allCases) { s in Text(s.label).tag(s) }
                 }
                 .pickerStyle(.segmented)
@@ -112,17 +112,17 @@ struct SettingsView: View {
                 }
                 .scrollIndicators(.hidden)
             } header: {
-                Text("テーマ")
+                Text("主题")
             } footer: {
-                Text("「写真」を選ぶと、ホームの写真に合わせて背景とアクセントの色が変わります。ほかは日本の伝統色です。")
+                Text("选「照片」时，背景和强调色会跟着首页照片变；其他是日本传统色。")
             }
 
             Section {
-                LabeledContent("現在の音声", value: Speaker.shared.voiceDescription)
+                LabeledContent("当前语音", value: Speaker.shared.voiceDescription)
                 VStack(alignment: .leading) {
-                    Text("話す速さ")
+                    Text("语速")
                     Slider(value: $store.prefs.speechRate, in: 0.25...0.6) {
-                        Text("話す速さ")
+                        Text("语速")
                     } minimumValueLabel: {
                         Image(systemName: "tortoise")
                     } maximumValueLabel: {
@@ -135,24 +135,24 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Text("発音")
+                Text("发音")
             } footer: {
                 if !Speaker.shared.hasHighQualityVoice {
-                    Text("より自然な発音にするには：設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 日本語 で「Kyoko（拡張）」または「O-ren（プレミアム）」をダウンロードしてください。アプリに戻ると自動で切り替わります。")
+                    Text("想让发音更自然：设置 → 辅助功能 → 朗读内容 → 声音 → 日语，下载「Kyoko（增强）」或「O-ren（高级）」，回到 App 后会自动切换。")
                 } else {
-                    Text("高品質の日本語音声を使用中です。")
+                    Text("正在使用高质量日语语音。")
                 }
             }
 
             Section {
-                LabeledContent("Unsplash API", value: photos.hasAPIKey ? "接続済み" : "未設定")
+                LabeledContent("Unsplash API", value: photos.hasAPIKey ? "已连接" : "未设置")
                 if photos.hasAPIKey {
-                    LabeledContent("取得済みの写真", value: "\(photos.fetchedCount)枚")
+                    LabeledContent("已获取的照片", value: "\(photos.fetchedCount) 张")
                     Button {
                         Task { await photos.refreshIfNeeded(force: true) }
                     } label: {
                         HStack {
-                            Text("新しい写真を取得")
+                            Text("获取新照片")
                             if photos.fetching { Spacer(); ProgressView() }
                         }
                     }
@@ -162,25 +162,25 @@ struct SettingsView: View {
                     Text(s).foregroundStyle(.red)
                 }
             } header: {
-                Text("ホームの写真")
+                Text("首页照片")
             } footer: {
                 if photos.hasAPIKey {
-                    Text("Unsplash から日本の写真を数日ごとに取得します。")
+                    Text("每隔几天从 Unsplash 获取一批日本照片。")
                 } else {
-                    Text("Config/Secrets.xcconfig に UNSPLASH_ACCESS_KEY を設定すると、Unsplash から新しい写真を取得します。未設定の間は同梱の写真を使います。")
+                    Text("在 Config/Secrets.xcconfig 里设置 UNSPLASH_ACCESS_KEY 后，会从 Unsplash 获取新照片；没设置时使用自带的照片。")
                 }
             }
 
             Section {
-                Button("学習記録をすべてリセット", role: .destructive) { confirmReset = true }
-                    .confirmationDialog("学習記録、ブックマーク、統計をすべて消去しますか？この操作は取り消せません。",
+                Button("重置全部学习记录", role: .destructive) { confirmReset = true }
+                    .confirmationDialog("要清除全部学习记录、收藏和统计吗？此操作无法撤销。",
                                         isPresented: $confirmReset, titleVisibility: .visible) {
-                        Button("消去", role: .destructive) { store.resetAll() }
+                        Button("清除", role: .destructive) { store.resetAll() }
                     }
             }
         }
         .scrollContentBackground(.hidden)
         .background { ThemeBackground(theme: theme, showDunes: false, showMoon: false) }
-        .navigationTitle("設定")
+        .navigationTitle("设置")
     }
 }

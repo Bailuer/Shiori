@@ -14,6 +14,9 @@ struct ShioriBar: View {
     @FocusState private var searchFocused: Bool
 
     static let height: CGFloat = 58
+    /// Liquid Glass darkens itself over dark parts of the photo, which would hide the black icons;
+    /// a white tint keeps the bar light on any photo.
+    static let lightGlass: Glass = .regular.tint(.white.opacity(0.65)).interactive()
     private let morph = Animation.bouncy(duration: 0.45, extraBounce: 0.05)
 
     private var showsTabs: Bool {
@@ -65,7 +68,7 @@ struct ShioriBar: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassEffect(Self.lightGlass, in: .circle)
         .glassEffectID("tabs", in: glass)
         .accessibilityLabel(app.tab == .search ? "戻る" : "タブ")
     }
@@ -99,7 +102,7 @@ struct ShioriBar: View {
         }
         .padding(4)
         .frame(height: Self.height)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffect(Self.lightGlass, in: .capsule)
         .glassEffectID("tabs", in: glass)
     }
 
@@ -143,7 +146,7 @@ struct ShioriBar: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassEffect(Self.lightGlass, in: .circle)
         .glassEffectID("search", in: glass)
         .accessibilityLabel("検索")
     }
@@ -171,7 +174,7 @@ struct ShioriBar: View {
         .font(.system(size: 17))
         .padding(.horizontal, 18)
         .frame(height: Self.height)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffect(Self.lightGlass, in: .capsule)
         .glassEffectID("search", in: glass)
         .task {
             // let the circle finish morphing into the field before the keyboard comes up

@@ -9,7 +9,6 @@ import SwiftUI
 struct ShioriBar: View {
     @Environment(AppModel.self) private var app
     @Environment(StudyStore.self) private var store
-    @Environment(\.theme) private var theme
     @Namespace private var glass
     @Namespace private var selection
     @FocusState private var searchFocused: Bool
@@ -61,7 +60,7 @@ struct ShioriBar: View {
         } label: {
             Image(systemName: shown.icon)
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(.black)
                 .frame(width: Self.height, height: Self.height)
                 .contentShape(.circle)
         }
@@ -84,12 +83,12 @@ struct ShioriBar: View {
                         Image(systemName: t.icon).font(.system(size: 19, weight: .semibold))
                         Text(t.label).font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundStyle(app.tab == t ? theme.accent : Color.primary)
+                    .foregroundStyle(.black)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background {
                         if app.tab == t {
                             Capsule()
-                                .fill(Color.primary.opacity(0.08))
+                                .fill(Color.black.opacity(0.1))
                                 .matchedGeometryEffect(id: "selected", in: selection)
                         }
                     }
@@ -139,7 +138,7 @@ struct ShioriBar: View {
         } label: {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(.black)
                 .frame(width: Self.height, height: Self.height)
                 .contentShape(.circle)
         }

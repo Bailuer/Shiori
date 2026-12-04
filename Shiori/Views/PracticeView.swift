@@ -209,7 +209,7 @@ struct PracticeView: View {
                     .foregroundStyle(theme.accent)
             }
             if let o = outcome, o.correct, let g = o.grade {
-                Label(String(format: "%.1f秒 · %@", o.seconds, g.label), systemImage: "bolt.fill")
+                Label(String(format: "%.1f秒　%@", o.seconds, g.label), systemImage: "bolt.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(g == .slow ? Color.hex(0xD9801A) : Color.hex(0x1E9E86))
                     .transition(.scale.combined(with: .opacity))
@@ -369,7 +369,7 @@ struct IntroCard: View {
             }
             HStack(spacing: 8) {
                 SpeakerPill(item: item, showRomaji: false)
-                Text("\(item.script.label) · \(item.row) · \(item.group.label)")
+                Text("\(item.script.label)　\(item.row)　\(item.group.label)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(theme.secondaryInk)
             }

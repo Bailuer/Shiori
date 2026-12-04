@@ -75,7 +75,7 @@ struct HomeView: View {
                 Text(store.book.subtitle)
                     .font(.system(size: 18))
                     .foregroundStyle(.white.opacity(0.88))
-                Text("習熟 \(settled) · 学習済み \(started) / \(items.count)")
+                Text("習熟 \(settled)　学習済み \(started) / \(items.count)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .padding(.top, 2)
@@ -126,7 +126,7 @@ struct HomeView: View {
         var site = AttributedString("Unsplash")
         site.link = ShioriPhoto.unsplashURL
         var text = AttributedString("Photo: ") + name + AttributedString(" / ") + site
-        if let loc = p.location, !loc.isEmpty { text += AttributedString(" · \(loc)") }
+        if let loc = p.location, !loc.isEmpty { text += AttributedString("　\(loc)") }
         return Text(text)
             .font(.system(size: 11))
             .foregroundStyle(.white.opacity(0.7))

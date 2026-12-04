@@ -92,12 +92,12 @@ struct WordBookView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(lib.book.title).font(.system(size: 22, weight: .bold))
                     Text(lib.book.subtitle).font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
-                    Text("学習済み \(started) / \(lib.words.count) · 習熟 \(settled)")
+                    Text("学習済み \(started) / \(lib.words.count)　習熟 \(settled)")
                         .font(.system(size: 13, weight: .medium, design: .rounded))
                         .foregroundStyle(theme.secondaryInk)
                     if store.dueWordCount > 0 || ready > 0 {
                         Text([store.dueWordCount > 0 ? "復習 \(store.dueWordCount)" : nil,
-                              ready > 0 ? "出題待ち \(ready)語" : nil].compactMap { $0 }.joined(separator: " · "))
+                              ready > 0 ? "出題待ち \(ready)語" : nil].compactMap { $0 }.joined(separator: "　"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(theme.accent)
                     }
@@ -105,7 +105,7 @@ struct WordBookView: View {
                 .foregroundStyle(theme.ink)
             }
             ProgressLine(value: Double(started) / Double(max(lib.words.count, 1)))
-            Text("読みのかなをすべて覚えた単語から、練習に自動で混ざります。字形・読み・意味は別々に記録され、それぞれ反応の速さで習熟度が決まります。")
+            Text("読みのかなをすべて覚えた単語から、練習に自動で混ざります。字形、読み、意味は別々に記録され、それぞれ反応の速さで習熟度が決まります。")
                 .font(.system(size: 13))
                 .foregroundStyle(theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
@@ -331,7 +331,7 @@ struct WordDetailSheet: View {
                 .font(.system(size: 14))
                 .frame(maxWidth: .infinity)
         } else {
-            Button("済（もう覚えた・出題しない）") { store.markWordMastered(word) }
+            Button("済（覚えたので出題しない）") { store.markWordMastered(word) }
                 .font(.system(size: 14))
                 .frame(maxWidth: .infinity)
         }

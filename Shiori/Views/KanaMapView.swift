@@ -21,7 +21,7 @@ struct KanaMapView: View {
                     HeatLegend(items: items)
 
                     section([.seion], title: KanaGroup.seion.label, columns: 5)
-                    section([.dakuon, .handakuon], title: "濁音・半濁音", columns: 5)
+                    section([.dakuon, .handakuon], title: "濁音と半濁音", columns: 5)
                     section([.yoon], title: KanaGroup.yoon.label, columns: 3)
                     if script == .katakana { section([.special], title: KanaGroup.special.label, columns: 4) }
                 }

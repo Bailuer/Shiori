@@ -153,7 +153,7 @@ struct ShioriBar: View {
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("ローマ字・かな・単語・意味", text: $app.searchQuery)
+            TextField("ローマ字、かな、単語、意味", text: $app.searchQuery)
                 .focused($searchFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()

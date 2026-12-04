@@ -408,7 +408,7 @@ struct VocabReveal: View {
             }
             HStack(spacing: 10) {
                 DimensionDots(word: word, size: 22, showAll: false)
-                Text(word.dimensions.map { "\($0.label) \(store.proficiency(word, $0).label)" }.joined(separator: " · "))
+                Text(word.dimensions.map { "\($0.label) \(store.proficiency(word, $0).label)" }.joined(separator: "　"))
                     .font(.system(size: 12))
                     .foregroundStyle(theme.secondaryInk)
                     .lineLimit(1)

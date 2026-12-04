@@ -134,8 +134,8 @@ enum Book: String, Codable, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .hiragana: "清音・濁音・拗音"
-        case .katakana: "清音・濁音・拗音・外来語の音"
+        case .hiragana: "清音、濁音、拗音"
+        case .katakana: "清音、濁音、拗音、外来語の音"
         case .all: "ひらがな＋カタカナ"
         }
     }

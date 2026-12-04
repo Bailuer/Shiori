@@ -23,7 +23,7 @@ struct SettingsView: View {
             } header: {
                 Text("学習")
             } footer: {
-                Text("次に何を練習するかは、記憶の状態から自動で決まります。復習・新しいかな・新しい単語・まちがえやすい組み合わせが混ざって出題されます。")
+                Text("次に何を練習するかは、記憶の状態から自動で決まります。復習、新しいかな、新しい単語、まちがえやすい組み合わせが混ざって出題されます。")
             }
 
             Section {
@@ -36,7 +36,7 @@ struct SettingsView: View {
             } header: {
                 Text("出題形式")
             } footer: {
-                Text("「かな → 読み」「読みを入力」「まちがえやすいかな」は常に出題されます。単語帳は、読みのかなを覚えた単語から字形・読み・意味の3つに分けて出題されます。")
+                Text("「かな → 読み」「読みを入力」「まちがえやすいかな」は常に出題されます。単語帳は、読みのかなを覚えた単語から字形、読み、意味の3つに分けて出題されます。")
             }
 
             Section("かなのフォント") {
@@ -52,7 +52,7 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("テーマ・日本の伝統色") {
+            Section("テーマ（日本の伝統色）") {
                 ScrollView(.horizontal) {
                     HStack(spacing: 12) {
                         ForEach(Theme.all) { t in
@@ -135,7 +135,7 @@ struct SettingsView: View {
 
             Section {
                 Button("学習記録をすべてリセット", role: .destructive) { confirmReset = true }
-                    .confirmationDialog("学習記録・ブックマーク・統計をすべて消去しますか？この操作は取り消せません。",
+                    .confirmationDialog("学習記録、ブックマーク、統計をすべて消去しますか？この操作は取り消せません。",
                                         isPresented: $confirmReset, titleVisibility: .visible) {
                         Button("消去", role: .destructive) { store.resetAll() }
                     }

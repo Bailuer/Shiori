@@ -38,7 +38,7 @@ enum WordDimension: String, CaseIterable, Identifiable, Codable {
 
     var explanation: String {
         switch self {
-        case .form: "読みと意味から正しい表記（漢字・カタカナ）を選べるか"
+        case .form: "読みと意味から正しい表記（漢字やカタカナ）を選べるか"
         case .reading: "漢字を見て読み方がわかるか"
         case .meaning: "単語を見たり聞いたりして意味がわかるか"
         }
@@ -94,9 +94,9 @@ struct Vocab: Identifiable, Hashable {
         switch pos {
         case "名": "名詞"
         case "代": "代名詞"
-        case "動5": "動詞・五段"
-        case "動1": "動詞・一段"
-        case "動3": "動詞・不規則"
+        case "動5": "動詞（五段）"
+        case "動1": "動詞（一段）"
+        case "動3": "動詞（不規則）"
         case "い": "い形容詞"
         case "な": "な形容詞"
         case "副": "副詞"
@@ -130,7 +130,7 @@ enum VocabBook: String, CaseIterable, Identifiable {
     case n5
     var id: String { rawValue }
     var title: String { "JLPT N5 単語" }
-    var subtitle: String { "基本の語彙・字形／読み／意味" }
+    var subtitle: String { "字形と読みと意味で覚える基本語彙" }
     var coverLabel: String { "N5" }
 }
 

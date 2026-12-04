@@ -291,7 +291,7 @@ struct ConfusionView: View {
                             .listRowBackground(Color.clear)
                     }
                 } header: {
-                    Text("単語・漢字").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+                    Text("単語と漢字").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
                 }
             }
             if !pairs.isEmpty {

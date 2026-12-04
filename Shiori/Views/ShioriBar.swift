@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// - Home: `[tabs (collapsed)] [开始学习] [search]`. Tapping the collapsed tabs expands them,
 ///   replacing 开始学习; choosing ホーム collapses them again.
-/// - 五十音 / ライブラリ: `[ホーム 五十音 ライブラリ] [search]`
+/// - 五十音 / 统计: `[首页 五十音 统计] [search]`
 /// - Search: `[back to previous tab] [search field]`
 struct ShioriBar: View {
     @Environment(AppModel.self) private var app
@@ -25,7 +25,7 @@ struct ShioriBar: View {
     private var showsTabs: Bool {
         switch app.tab {
         case .home: app.tabsExpanded
-        case .kana, .library: true
+        case .kana, .stats: true
         case .search: false
         }
     }
@@ -239,13 +239,13 @@ private struct StudyCapsule: View {
 
 extension AppTab {
     /// Tabs shown in the tab capsule (search has its own button)
-    static let main: [AppTab] = [.home, .kana, .library]
+    static let main: [AppTab] = [.home, .kana, .stats]
 
     var label: String {
         switch self {
         case .home: "首页"
         case .kana: "五十音"
-        case .library: "资料库"
+        case .stats: "统计"
         case .search: "搜索"
         }
     }
@@ -254,7 +254,7 @@ extension AppTab {
         switch self {
         case .home: "house.fill"
         case .kana: "square.grid.3x3.fill"
-        case .library: "books.vertical.fill"
+        case .stats: "chart.bar.fill"
         case .search: "magnifyingglass"
         }
     }

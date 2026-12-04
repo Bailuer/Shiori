@@ -34,7 +34,7 @@ struct ShioriApp: App {
     }
 }
 
-enum AppTab: Hashable { case home, kana, library, search }
+enum AppTab: Hashable { case home, kana, stats, search }
 
 @Observable
 final class AppModel {

@@ -12,7 +12,7 @@ struct RootView: View {
         ZStack {
             screen(.home) { HomeView() }
             screen(.kana) { KanaMapView() }
-            screen(.library) { LibraryView() }
+            screen(.stats) { StatsView() }
             screen(.search) { SearchView() }
         }
         .safeAreaBar(edge: .bottom) { ShioriBar() }

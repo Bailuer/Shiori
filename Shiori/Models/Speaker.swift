@@ -94,13 +94,13 @@ nonisolated final class Speaker: @unchecked Sendable {
     }
 
     var voiceDescription: String {
-        if hasClips { return "Kyoko 拡張（収録音声）" }
-        guard let v = voice else { return "日本語の音声が見つかりません" }
+        if hasClips { return "Kyoko 增强（预录音频）" }
+        guard let v = voice else { return "没有找到日语语音" }
         let q: String
         switch v.quality {
-        case .premium: q = "プレミアム"
-        case .enhanced: q = "拡張"
-        default: q = "標準"
+        case .premium: q = "高级"
+        case .enhanced: q = "增强"
+        default: q = "标准"
         }
         return "\(v.name)（\(q)）"
     }

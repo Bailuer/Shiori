@@ -7,6 +7,13 @@ struct ShioriApp: App {
     @State private var app = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // The default bold navigation titles look heavy in Chinese (PingFang), so use lighter ones.
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 32, weight: .regular)]
+        bar.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 17, weight: .medium)]
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

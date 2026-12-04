@@ -106,7 +106,7 @@ struct PracticeView: View {
                 Spacer()
                 Text("还剩 \(max(0, total - done))")
             }
-            .font(.system(size: 11, weight: .medium, design: .rounded).monospacedDigit())
+            .font(.system(size: 11, weight: .regular, design: .rounded).monospacedDigit())
             .foregroundStyle(theme.secondaryInk)
             .contentTransition(.numericText())
         }
@@ -122,7 +122,7 @@ struct PracticeView: View {
                     .foregroundStyle(starred ? Color.yellow : theme.ink)
             }
             toolButton { session.master() } label: {
-                Text("斩").font(KanaFont.mincho(19, bold: true))
+                Text("斬").font(KanaFont.mincho(19, bold: true))
             }
             .accessibilityLabel("已经会了")
             Menu {
@@ -151,7 +151,7 @@ struct PracticeView: View {
     private func toolButton<L: View>(action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
         Button(action: action) {
             label()
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 17, weight: .medium))
                 .frame(width: 40, height: 44)
                 .contentShape(.rect)
         }
@@ -199,18 +199,18 @@ struct PracticeView: View {
     private func exerciseHeader(_ ex: Exercise) -> some View {
         HStack(spacing: 8) {
             Text(ex.title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 13, weight: .medium))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(theme.ink.opacity(0.07), in: .capsule)
             if let d = ex.dimension {
                 Label(d.label, systemImage: d.icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.accent)
             }
             if let o = outcome, o.correct, let g = o.grade {
                 Label(String(format: "%.1f 秒　%@", o.seconds, g.label), systemImage: "bolt.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(g == .slow ? Color.hex(0xD9801A) : Color.hex(0x1E9E86))
                     .transition(.scale.combined(with: .opacity))
             }
@@ -370,7 +370,7 @@ struct IntroCard: View {
             HStack(spacing: 8) {
                 SpeakerPill(item: item, showRomaji: false)
                 Text("\(item.script.label)　\(item.row)　\(item.group.label)")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(theme.secondaryInk)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -447,13 +447,13 @@ struct ChoiceExercise: View {
                     .font(.system(size: 72, weight: .regular, design: .rounded))
                     .foregroundStyle(theme.ink)
                 Text("用\(item.script.label)怎么写？")
-                    .font(.system(size: 15, weight: .medium)).foregroundStyle(theme.secondaryInk)
+                    .font(.system(size: 15, weight: .regular)).foregroundStyle(theme.secondaryInk)
             }
         case .counterpart:
             VStack(alignment: .leading, spacing: 6) {
                 KanaGlyph(text: item.kana, size: 110)
                 Text("对应的\(ex.target?.script.label ?? "")是？")
-                    .font(.system(size: 15, weight: .medium)).foregroundStyle(theme.secondaryInk)
+                    .font(.system(size: 15, weight: .regular)).foregroundStyle(theme.secondaryInk)
             }
         case .confusion:
             VStack(alignment: .leading, spacing: 10) {
@@ -600,7 +600,7 @@ struct TypingExercise: View {
 
             if let o = outcome, !o.correct, exercise.word == nil {
                 Text(o.gaveUp ? "正确答案：\(item.romaji)" : "正确答案：\(item.romaji)（你的答案：\(o.typed ?? "")）")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .regular))
                     .foregroundStyle(Color.hex(0xEF4B3C))
             }
         }
@@ -651,7 +651,7 @@ struct MistakeCard: View {
                 Label(item.mnemonic, systemImage: "lightbulb").font(.system(size: 15))
             }
             Button(action: more) {
-                Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .medium))
+                Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .regular))
             }
             .buttonStyle(.plain)
             .foregroundStyle(theme.accent)
@@ -691,7 +691,7 @@ struct WordReveal: View {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: outcome.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundStyle(outcome.correct ? Color.hex(0x1E9E86) : Color.hex(0xEF4B3C))
-                Text(word.romaji).font(.system(size: 24, weight: .medium, design: .rounded))
+                Text(word.romaji).font(.system(size: 24, weight: .regular, design: .rounded))
                 Spacer()
                 Button { Speaker.shared.speak(word.w) } label: {
                     Image(systemName: "speaker.wave.2.fill").padding(10)
@@ -782,7 +782,7 @@ struct CheckpointView: View {
                 }
                 if session.roundConfusions > 0 {
                     Label("记录了 \(session.roundConfusions) 个易混淆组合", systemImage: "arrow.left.arrow.right")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 14, weight: .regular))
                         .foregroundStyle(theme.ink.opacity(0.8))
                 }
             }
@@ -795,7 +795,7 @@ struct CheckpointView: View {
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
-            Text(value).font(.system(size: 26, weight: .medium, design: .rounded)).foregroundStyle(theme.ink)
+            Text(value).font(.system(size: 26, weight: .regular, design: .rounded)).foregroundStyle(theme.ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

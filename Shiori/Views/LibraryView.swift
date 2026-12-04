@@ -30,7 +30,7 @@ struct LibraryView: View {
                         .listRowBackground(Color.clear)
                 } header: {
                     Text("最近学过的假名")
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.system(size: 24, weight: .regular))
                         .foregroundStyle(theme.ink)
                         .textCase(nil)
                         .padding(.top, 18)
@@ -104,7 +104,7 @@ struct KanaTile: View {
             .aspectRatio(1, contentMode: .fit)
             .clipShape(.rect(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.romaji).font(.system(size: 14, weight: .medium)).foregroundStyle(theme.ink)
+                Text(item.romaji).font(.system(size: 14, weight: .regular)).foregroundStyle(theme.ink)
                 Text(p.label).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
             }
         }
@@ -128,7 +128,7 @@ struct BookPickerView: View {
                     HStack(spacing: 16) {
                         BookCover(book: b, width: 64)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(b.title).font(.system(size: 18, weight: .semibold))
+                            Text(b.title).font(.system(size: 18, weight: .medium))
                             Text(b.subtitle).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
                             Text("\(started) / \(items.count)").font(.system(size: 13, design: .rounded))
                                 .foregroundStyle(theme.secondaryInk)
@@ -151,7 +151,7 @@ struct BookPickerView: View {
                         HStack(spacing: 16) {
                             VocabBookCover(book: b, width: 64)
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(b.title).font(.system(size: 18, weight: .semibold))
+                                Text(b.title).font(.system(size: 18, weight: .medium))
                                 Text(b.subtitle).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
                                 Text("\(store.wordsStarted) / \(VocabLibrary.shared.words.count)")
                                     .font(.system(size: 13, design: .rounded))
@@ -159,7 +159,7 @@ struct BookPickerView: View {
                             }
                             Spacer()
                             Text(store.prefs.modeVocab ? "自动" : "关闭")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(store.prefs.modeVocab ? theme.accent : theme.secondaryInk)
                         }
                         .foregroundStyle(theme.ink)
@@ -168,7 +168,7 @@ struct BookPickerView: View {
                     .listRowBackground(Color.clear)
                 }
             } header: {
-                Text("单词本").font(.system(size: 20, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+                Text("单词本").font(.system(size: 20, weight: .regular)).foregroundStyle(theme.ink).textCase(nil)
             } footer: {
                 Text("单词不用自己选，读音里的假名都会了，就会自动混进练习。")
                     .font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
@@ -270,7 +270,7 @@ struct ConfusionView: View {
                         app.start(.confusion, store: store)
                     } label: {
                         Label("只练易混淆的", systemImage: "play.fill")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: 17, weight: .medium))
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
                     }
@@ -291,7 +291,7 @@ struct ConfusionView: View {
                             .listRowBackground(Color.clear)
                     }
                 } header: {
-                    Text("单词和汉字").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.ink).textCase(nil)
+                    Text("单词和汉字").font(.system(size: 15, weight: .medium)).foregroundStyle(theme.ink).textCase(nil)
                 }
             }
             if !pairs.isEmpty {
@@ -303,7 +303,7 @@ struct ConfusionView: View {
                         pairGlyph(p.b)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(p.stat.count) 次").font(.system(size: 17, weight: .semibold, design: .rounded))
+                            Text("\(p.stat.count) 次").font(.system(size: 17, weight: .medium, design: .rounded))
                             Text("累计 \(p.stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
                         }
                         .foregroundStyle(theme.ink)
@@ -374,7 +374,7 @@ struct StatsView: View {
     private func stat(_ title: String, _ value: String, _ unit: String, _ icon: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Label(title, systemImage: icon)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 13, weight: .regular))
                 .foregroundStyle(theme.ink)
                 .labelStyle(TintedIconLabel(color: color))
             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -390,7 +390,7 @@ struct StatsView: View {
     private var chart: some View {
         let data = store.lastDays(7)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("最近 7 天").font(.system(size: 18, weight: .bold)).foregroundStyle(theme.ink)
+            Text("最近 7 天").font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
             Chart {
                 ForEach(data, id: \.date) { d in
                     BarMark(x: .value("日期", d.date, unit: .day), y: .value("数量", d.stat.correct))
@@ -412,7 +412,7 @@ struct StatsView: View {
 
     private var levels: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("掌握程度（\(store.book.title)）").font(.system(size: 18, weight: .bold)).foregroundStyle(theme.ink)
+            Text("掌握程度（\(store.book.title)）").font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
             HeatLegend(items: store.bookItems)
                 .padding(-14)
             Text("阶段：初识 → 辨认（选择）→ 回忆（输入）→ 阅读（单词）")
@@ -449,7 +449,7 @@ struct WordConfusionRow: View {
                 side(b, d)
                 Spacer()
                 Label(d.label, systemImage: d.icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.accent)
             case let .kanji(a, b):
                 glyph(String(a))
@@ -457,11 +457,11 @@ struct WordConfusionRow: View {
                 glyph(String(b))
                 Spacer()
                 Label("字形", systemImage: WordDimension.form.icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.accent)
             }
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(stat.count) 次").font(.system(size: 17, weight: .semibold, design: .rounded))
+                Text("\(stat.count) 次").font(.system(size: 17, weight: .medium, design: .rounded))
                 Text("累计 \(stat.total)").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
             }
             .foregroundStyle(theme.ink)

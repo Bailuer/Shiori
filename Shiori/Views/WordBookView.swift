@@ -90,15 +90,15 @@ struct WordBookView: View {
             HStack(alignment: .top, spacing: 16) {
                 VocabBookCover(book: lib.book, width: 96)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(lib.book.title).font(.system(size: 22, weight: .bold))
+                    Text(lib.book.title).font(.system(size: 22, weight: .regular))
                     Text(lib.book.subtitle).font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
                     Text("已学 \(started) / \(lib.words.count)　熟练 \(settled)")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .regular, design: .rounded))
                         .foregroundStyle(theme.secondaryInk)
                     if store.dueWordCount > 0 || ready > 0 {
                         Text([store.dueWordCount > 0 ? "待复习 \(store.dueWordCount)" : nil,
                               ready > 0 ? "待出题 \(ready) 个" : nil].compactMap { $0 }.joined(separator: "　"))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(theme.accent)
                     }
                 }
@@ -125,7 +125,7 @@ struct DimensionLegend: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(dimension.label, systemImage: dimension.icon)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(theme.ink)
                 Spacer()
                 Text("\(total) 个").font(.system(size: 12, design: .rounded)).foregroundStyle(theme.secondaryInk)
@@ -138,7 +138,7 @@ struct DimensionLegend: View {
                             .frame(height: 22)
                             .overlay {
                                 Text("\(store.count(p, dimension: dimension))")
-                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 12, weight: .medium, design: .rounded))
                                     .foregroundStyle(p.heat >= 0.5 ? .white : theme.ink.opacity(0.7))
                             }
                         Text(p.label)
@@ -190,7 +190,7 @@ struct VocabRow: View {
                     .accessibilityLabel("学会假名后才会出题")
             } else {
                 Text("待出题")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(theme.accent)
                     .frame(width: 60)
             }
@@ -213,7 +213,7 @@ struct VocabBookCover: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("WORDS").font(.system(size: width * 0.12, weight: .heavy)).tracking(1)
                 Spacer()
-                Text("单词").font(KanaFont.mincho(width * 0.2, bold: true))
+                Text("単語").font(KanaFont.mincho(width * 0.2, bold: true))
                 Text(book.coverLabel).font(.system(size: width * 0.3, weight: .heavy, design: .rounded))
             }
             .foregroundStyle(.white)
@@ -281,7 +281,7 @@ struct WordDetailSheet: View {
             WordHeading(word: word, size: 80)
             HStack(spacing: 8) {
                 Text(word.posLabel)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(theme.ink.opacity(0.65))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
@@ -298,7 +298,7 @@ struct WordDetailSheet: View {
     private var meaningCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(word.meaning)
-                .font(.system(size: 24, weight: .medium))
+                .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if !word.parts.isEmpty {
@@ -309,7 +309,7 @@ struct WordDetailSheet: View {
             if !similar.isEmpty {
                 Divider().opacity(0.4)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("用同一个汉字的单词").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.accent)
+                    Text("用同一个汉字的单词").font(.system(size: 13, weight: .medium)).foregroundStyle(theme.accent)
                     ForEach(Array(similar)) { o in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(o.written).font(KanaFont.font(store.prefs.fontStyle, size: 17, bold: false))
@@ -351,15 +351,15 @@ struct WordMemoryCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Label(dimension.label, systemImage: dimension.icon)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 15, weight: .medium))
                     Text(p.label)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(p.heat >= 0.5 ? .white : theme.ink)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(heatColor(p, theme), in: .capsule)
                     Spacer()
-                    Text("阶段：\(Stage.label(r.stage))").font(.system(size: 13, weight: .medium))
+                    Text("阶段：\(Stage.label(r.stage))").font(.system(size: 13, weight: .regular))
                 }
                 HStack(spacing: 0) {
                     metric("正确率", r.accuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
@@ -389,7 +389,7 @@ struct WordMemoryCard: View {
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
-            Text(value).font(.system(size: 19, weight: .medium, design: .rounded))
+            Text(value).font(.system(size: 19, weight: .regular, design: .rounded))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

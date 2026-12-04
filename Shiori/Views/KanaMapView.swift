@@ -51,7 +51,7 @@ struct KanaMapView: View {
         for i in its where !rows.contains(i.row) { rows.append(i.row) }
         return VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: 20, weight: .regular))
                 .foregroundStyle(theme.ink)
                 .padding(.leading, 4)
             if groups == [.special] {
@@ -97,7 +97,7 @@ struct HeatCell: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(item.romaji)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                .font(.system(size: 10.5, weight: .regular, design: .rounded))
                 .opacity(0.75)
         }
         .foregroundStyle(hot ? .white : theme.ink)
@@ -133,7 +133,7 @@ struct HeatLegend: View {
                             .frame(height: 22)
                             .overlay {
                                 Text("\(store.count(p, in: items))")
-                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 12, weight: .medium, design: .rounded))
                                     .foregroundStyle(p.heat >= 0.5 ? .white : theme.ink.opacity(0.7))
                             }
                         Text(p.label)
@@ -160,7 +160,7 @@ struct RuleNotesView: View {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(KanaLibrary.shared.notes) { n in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(n.title).font(.system(size: 17, weight: .bold))
+                        Text(n.title).font(.system(size: 17, weight: .medium))
                         Text(n.body).font(.system(size: 15)).foregroundStyle(theme.ink.opacity(0.8))
                             .fixedSize(horizontal: false, vertical: true)
                     }

@@ -71,7 +71,7 @@ struct KanaDetailView: View {
 
     private func tag(_ s: String) -> some View {
         Text(s)
-            .font(.system(size: 12, weight: .medium))
+            .font(.system(size: 12, weight: .regular))
             .foregroundStyle(theme.ink.opacity(0.65))
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
@@ -116,7 +116,7 @@ struct KanaDetailView: View {
             Divider().opacity(0.4)
             VStack(alignment: .leading, spacing: 6) {
                 Text("发音要点")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(theme.accent)
                 Text(item.tip)
                     .font(.system(size: 15))
@@ -326,13 +326,13 @@ struct MemoryCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     Text(p.label)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(p.heat >= 0.5 ? .white : theme.ink)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
                         .background(heatColor(p, theme), in: .capsule)
                     Text("阶段：\(Stage.label(r.stage))")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 14, weight: .regular))
                     Spacer()
                     if r.mastered {
                         Button("取消「斩」") { store.unmaster(item.id) }
@@ -366,7 +366,7 @@ struct MemoryCard: View {
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
-            Text(value).font(.system(size: 20, weight: .medium, design: .rounded))
+            Text(value).font(.system(size: 20, weight: .regular, design: .rounded))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

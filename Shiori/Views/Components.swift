@@ -71,7 +71,7 @@ struct GlassActionBar: View {
                     Button(action: a.action) {
                         VStack(spacing: 7) {
                             Text(a.title)
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.system(size: 18, weight: .medium))
                                 .foregroundStyle(theme.ink)
                             Capsule().fill(a.color).frame(width: 22, height: 4)
                         }
@@ -120,7 +120,7 @@ struct SpeakerPill: View {
                 Speaker.shared.speak(item.speechText)
             } label: {
                 HStack(spacing: 4) {
-                    Text(item.script.short).font(.system(size: 13, weight: .medium))
+                    Text(item.script.short).font(.system(size: 13, weight: .regular))
                     Image(systemName: "speaker.wave.2.fill").font(.system(size: 11))
                 }
                 .foregroundStyle(theme.ink.opacity(0.75))
@@ -182,7 +182,7 @@ struct Toast: View {
     @Environment(\.theme) private var theme
     var body: some View {
         Text(text)
-            .font(.system(size: 15, weight: .medium))
+            .font(.system(size: 15, weight: .regular))
             .foregroundStyle(theme.ink)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)

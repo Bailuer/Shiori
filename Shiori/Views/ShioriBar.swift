@@ -84,7 +84,7 @@ struct ShioriBar: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: t.icon).font(.system(size: 19, weight: .semibold))
-                        Text(t.label).font(.system(size: 10, weight: .semibold))
+                        Text(t.label).font(.system(size: 10, weight: .medium))
                     }
                     .foregroundStyle(.black)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -113,7 +113,7 @@ struct ShioriBar: View {
             app.start(.auto, store: store)
         } label: {
             Label("开始学习", systemImage: "play.fill")
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(.black)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)

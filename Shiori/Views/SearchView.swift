@@ -132,7 +132,7 @@ struct KanaRow: View {
         HStack(spacing: 14) {
             HeatCell(item: item, height: 52).frame(width: 52)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.romaji).font(.system(size: 18, weight: .medium))
+                Text(item.romaji).font(.system(size: 18, weight: .regular))
                 Text("\(item.script.label)　\(item.row)　\(store.proficiency(item.id).label)")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.secondaryInk)

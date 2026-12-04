@@ -19,7 +19,7 @@ struct Theme: Identifiable, Equatable {
     var card: Color { dark ? Color.white.opacity(0.08) : Color.white.opacity(0.38) }
 
     static let all: [Theme] = [
-        Theme(id: "sakura", name: "樱色", reading: "さくらいろ", romaji: "SAKURA-IRO",
+        Theme(id: "sakura", name: "桜色", reading: "さくらいろ", romaji: "SAKURA-IRO",
               mesh: [.hex(0xD8D3CE), .hex(0xDCCFCA), .hex(0xD6CDCB),
                      .hex(0xE9BDB6), .hex(0xEBB3AD), .hex(0xE5B8B5),
                      .hex(0xCBC6D4), .hex(0xC7C5D7), .hex(0xCDCAD9)],
@@ -49,7 +49,7 @@ struct Theme: Identifiable, Equatable {
                      .hex(0xEBD9C8), .hex(0xEFD6C2), .hex(0xE8DACB)],
               dunes: [.hex(0xEBD3AE), .hex(0xEEDFC6), .hex(0xF0E6D6)],
               moon: .hex(0xFBF2DE), accent: .hex(0xD9801A), dark: false),
-        Theme(id: "kon", name: "绀色", reading: "こんいろ", romaji: "KON-IRO",
+        Theme(id: "kon", name: "紺色", reading: "こんいろ", romaji: "KON-IRO",
               mesh: [.hex(0x1B2140), .hex(0x1A1F3D), .hex(0x1C2343),
                      .hex(0x283563), .hex(0x2B3A6B), .hex(0x26335F),
                      .hex(0x3B3557), .hex(0x423A5C), .hex(0x363457)],

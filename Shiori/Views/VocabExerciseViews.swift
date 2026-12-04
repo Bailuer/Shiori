@@ -64,7 +64,7 @@ struct DimensionDots: View {
                 let applies = word.dimensions.contains(d)
                 let p = store.proficiency(word, d)
                 Text(d.short)
-                    .font(.system(size: size * 0.55, weight: .semibold))
+                    .font(.system(size: size * 0.55, weight: .medium))
                     .foregroundStyle(applies && p.heat >= 0.5 ? .white : theme.ink.opacity(applies ? 0.7 : 0.25))
                     .frame(width: size, height: size)
                     .background(applies ? heatColor(p, theme) : .clear, in: .rect(cornerRadius: size * 0.28, style: .continuous))
@@ -118,12 +118,12 @@ struct WordIntroCard: View {
                 tag(word.posLabel)
                 tag(VocabLibrary.shared.book.coverLabel)
                 Text(word.romaji)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .font(.system(size: 15, weight: .regular, design: .rounded))
                     .foregroundStyle(theme.secondaryInk)
             }
             VStack(alignment: .leading, spacing: 14) {
                 Text(word.meaning)
-                    .font(.system(size: 26, weight: .medium))
+                    .font(.system(size: 26, weight: .regular))
                     .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if word.parts.count > 1 {
@@ -145,7 +145,7 @@ struct WordIntroCard: View {
 
     private func tag(_ s: String) -> some View {
         Text(s)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: 12, weight: .medium))
             .foregroundStyle(theme.ink.opacity(0.7))
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
@@ -211,7 +211,7 @@ struct WordChoiceExercise: View {
         case .wordFromMeaning:
             VStack(alignment: .leading, spacing: 8) {
                 Text(word.meaning)
-                    .font(.system(size: 34, weight: .medium))
+                    .font(.system(size: 34, weight: .regular))
                     .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 caption("用日语怎么说？（\(word.posLabel)）")
@@ -259,12 +259,12 @@ struct WordChoiceExercise: View {
 
     private var meaningHint: some View {
         Text(word.meaning)
-            .font(.system(size: 17, weight: .medium))
+            .font(.system(size: 17, weight: .regular))
             .foregroundStyle(theme.ink.opacity(0.75))
     }
 
     private func caption(_ s: String) -> some View {
-        Text(s).font(.system(size: 14, weight: .medium)).foregroundStyle(theme.secondaryInk)
+        Text(s).font(.system(size: 14, weight: .regular)).foregroundStyle(theme.secondaryInk)
     }
 
     @ViewBuilder
@@ -341,10 +341,10 @@ struct WordTypingExercise: View {
             VStack(alignment: .leading, spacing: 8) {
                 WordHeading(word: word, size: 76, showReading: false)
                 if exercise.hint {
-                    Text(word.meaning).font(.system(size: 17, weight: .medium)).foregroundStyle(theme.ink.opacity(0.75))
+                    Text(word.meaning).font(.system(size: 17, weight: .regular)).foregroundStyle(theme.ink.opacity(0.75))
                 }
                 Text("用罗马音输入读法")
-                    .font(.system(size: 14, weight: .medium)).foregroundStyle(theme.secondaryInk)
+                    .font(.system(size: 14, weight: .regular)).foregroundStyle(theme.secondaryInk)
             }
 
             TextField("罗马音", text: $text)
@@ -393,12 +393,12 @@ struct VocabReveal: View {
                 WordSpeakButton(word: word)
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(word.meaning).font(.system(size: 19, weight: .medium))
+                Text(word.meaning).font(.system(size: 19, weight: .regular))
                 Spacer()
                 Text(word.romaji).font(.system(size: 14, design: .rounded)).foregroundStyle(theme.secondaryInk)
             }
             if !outcome.correct, let mine = yourAnswer {
-                Text("你的答案：\(mine)").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.hex(0xEF4B3C))
+                Text("你的答案：\(mine)").font(.system(size: 14, weight: .regular)).foregroundStyle(Color.hex(0xEF4B3C))
             }
             if let pair = outcome.noted, pair.count == 2 {
                 Label("已把「\(confusionLabel(pair[0]))」和「\(confusionLabel(pair[1]))」记为易混淆组合，之后会集中练习。",
@@ -416,7 +416,7 @@ struct VocabReveal: View {
                 Spacer(minLength: 0)
             }
             Button(action: more) {
-                Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .medium))
+                Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .regular))
             }
             .buttonStyle(.plain)
             .foregroundStyle(theme.accent)

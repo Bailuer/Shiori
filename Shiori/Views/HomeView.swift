@@ -31,7 +31,7 @@ struct HomeView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Date.now, format: .dateTime.month().day().weekday(.wide))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
                 Text("栞")
                     .font(KanaFont.mincho(46, bold: true))
@@ -40,7 +40,7 @@ struct HomeView: View {
             Spacer()
             if store.streak > 0 {
                 Label("连续 \(store.streak) 天", systemImage: "flame.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .padding(.horizontal, 12)
                     .frame(height: 34)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -65,7 +65,7 @@ struct HomeView: View {
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(store.book.title)
-                            .font(.system(size: 36, weight: .bold))
+                            .font(.system(size: 36, weight: .regular))
                         Image(systemName: "chevron.down")
                             .font(.system(size: 17, weight: .bold))
                             .opacity(0.75)
@@ -76,7 +76,7 @@ struct HomeView: View {
                     .font(.system(size: 18))
                     .foregroundStyle(.white.opacity(0.88))
                 Text("熟练 \(settled)　已学 \(started) / \(items.count)")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(.white.opacity(0.7))
                     .padding(.top, 2)
             }
@@ -112,7 +112,7 @@ struct HomeView: View {
                 Spacer()
                 Text(left > 0 ? "还剩 \(left) 个" : "完成")
             }
-            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            .font(.system(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.72))
             .contentTransition(.numericText())
         }

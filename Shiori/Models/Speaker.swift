@@ -1,7 +1,8 @@
 import AVFoundation
 
-/// Japanese text-to-speech. Picks the best installed ja-JP voice (Premium > Enhanced > Default).
-/// All synthesizer work runs on a private serial queue so loading the speech engine never stalls the UI.
+/// Japanese pronunciation. Plays clips pre-recorded with Kyoko (Enhanced) (`Resources/Speech`, made by
+/// `tools/make_speech_audio.py`) and falls back to on-device TTS, picking the clearest installed ja-JP voice.
+/// All audio work runs on a private serial queue so loading never stalls the UI.
 nonisolated final class Speaker: @unchecked Sendable {
     static let shared = Speaker()
 
@@ -11,6 +12,11 @@ nonisolated final class Speaker: @unchecked Sendable {
     private var _rate: Float = 0.42
     private var _voice: AVSpeechSynthesisVoice?
     private var sessionActive = false
+    /// text → clip name, from speech.json
+    private var clips: [String: String] = [:]
+    private var player: AVAudioPlayer?
+    /// Clips are recorded at the pace of TTS rate 0.42 (the default); other rates speed playback up or down.
+    private static let recordedRate: Float = 0.42
 
     var rate: Float {
         get { lock.withLock { _rate } }
@@ -22,6 +28,7 @@ nonisolated final class Speaker: @unchecked Sendable {
     private init() {
         queue.async { [self] in
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            loadClips()
             loadVoice()
         }
     }
@@ -31,6 +38,22 @@ nonisolated final class Speaker: @unchecked Sendable {
         let best = ja.max { Self.clarity($0) < Self.clarity($1) } ?? AVSpeechSynthesisVoice(language: "ja-JP")
         lock.withLock { _voice = best }
     }
+
+    private func loadClips() {
+        guard let url = Bundle.main.url(forResource: "speech", withExtension: "json")
+                ?? Bundle.main.url(forResource: "speech", withExtension: "json", subdirectory: "Speech"),
+              let data = try? Data(contentsOf: url),
+              let map = try? JSONDecoder().decode([String: String].self, from: data) else { return }
+        lock.withLock { clips = map }
+    }
+
+    private func clipURL(for text: String) -> URL? {
+        guard let name = lock.withLock({ clips[text] }) else { return nil }
+        return Bundle.main.url(forResource: name, withExtension: "m4a")
+            ?? Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "Speech")
+    }
+
+    private var hasClips: Bool { lock.withLock { !clips.isEmpty } }
 
     /// How clear a voice sounds. All non-downloaded voices report `.default` quality, but they differ a lot:
     /// compact Kyoko/Otoya are fine, super-compact is muffled, and Eloquence (Eddy, Flo, Grandma…) is robotic.
@@ -71,6 +94,7 @@ nonisolated final class Speaker: @unchecked Sendable {
     }
 
     var voiceDescription: String {
+        if hasClips { return "Kyoko 拡張（収録音声）" }
         guard let v = voice else { return "日本語の音声が見つかりません" }
         let q: String
         switch v.quality {
@@ -82,7 +106,7 @@ nonisolated final class Speaker: @unchecked Sendable {
     }
 
     var hasHighQualityVoice: Bool {
-        (voice?.quality.rawValue ?? 0) >= AVSpeechSynthesisVoiceQuality.enhanced.rawValue
+        hasClips || (voice?.quality.rawValue ?? 0) >= AVSpeechSynthesisVoiceQuality.enhanced.rawValue
     }
 
     func speak(_ text: String, slow: Bool = false) {
@@ -90,6 +114,17 @@ nonisolated final class Speaker: @unchecked Sendable {
         queue.async { [self] in
             activate()
             if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
+            player?.stop()
+            if let url = clipURL(for: text), let p = try? AVAudioPlayer(contentsOf: url) {
+                p.enableRate = true
+                p.rate = min(max(r / Self.recordedRate, 0.5), 2)
+                p.play()
+                player = p
+                return
+            }
+            #if DEBUG
+            print("Speaker: no recorded clip for \(text), using TTS")
+            #endif
             let u = AVSpeechUtterance(string: text)
             u.voice = voice
             u.rate = r
@@ -98,7 +133,12 @@ nonisolated final class Speaker: @unchecked Sendable {
         }
     }
 
-    func stop() { queue.async { [self] in synth.stopSpeaking(at: .immediate) } }
+    func stop() {
+        queue.async { [self] in
+            synth.stopSpeaking(at: .immediate)
+            player?.stop()
+        }
+    }
 }
 
 // MARK: - Kana → romaji (Hepburn) for example words

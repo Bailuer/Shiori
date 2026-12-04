@@ -67,7 +67,7 @@ iOS 原生的日语学习 App，SwiftUI + Liquid Glass，需要 iOS 26 及以上
 4. 在 Xcode 顶部选择你的 iPhone，按 ⌘R 运行
 5. 第一次打开时如果提示「未受信任的开发者」：设置 → 通用 → VPN 与设备管理 → 信任
 
-想让发音更自然：设置 → 辅助功能 → 朗读内容 → 声音 → 日语，下载「Kyoko（增强）」或「O-ren（高级）」。下载后回到 App 会自动换成新语音。
+发音不依赖手机上装了什么声音：所有假名、例词和单词都已经用 Kyoko（增强）预先录好，打包在 App 里。
 
 ## 结构
 
@@ -78,6 +78,8 @@ iOS 原生的日语学习 App，SwiftUI + Liquid Glass，需要 iOS 26 及以上
 - `Shiori/Session/PracticeSession.swift`：出题引擎，决定下一道题（假名和单词混在一起）
 - `Shiori/Session/VocabExercises.swift`：单词题的选项和干扰项
 - `Shiori/Models/PhotoStore.swift`：Unsplash 照片
+- `Shiori/Resources/Speech/`：预录的发音（`speech.json` 是文字到音频文件的对照表）。改了 kana.json 或单词表后，在 Mac 上装好日语增强语音（系统设置 → 辅助功能 → 朗读内容 → 系统声音 → 管理声音），运行 `python3 tools/make_speech_audio.py` 重新生成。没录到的文字会退回手机自带的语音。这些音频用苹果系统声音生成，只适合个人使用；要上架 App Store 需要换成可商用的声音
+- `Shiori/Models/Speaker.swift`：播放发音，可以调速
 - `Shiori/Views/`：界面（首页、五十音热力图、ライブラリ、単語帳、检索、练习）
 - `Config/`：xcconfig 和 Info.plist
 

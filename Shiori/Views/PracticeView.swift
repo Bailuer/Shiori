@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The practice screen. Laid out like Apple Music's Now Playing: blurred photo backdrop,
-/// a close chevron, a scrubber-style progress bar, and controls in one glass capsule.
+/// The practice screen. One group at a time: a row of dots on top, one question per item, its answer
+/// card after every answer and → to go on; then optional spelling, a short summary, and the next group.
 struct PracticeView: View {
     @State private var session: PracticeSession
 
@@ -23,6 +23,10 @@ struct PracticeView: View {
     private var outcome: Outcome? {
         if case .feedback(let o) = session.phase { return o }
         return nil
+    }
+
+    private var inQuestion: Bool {
+        session.exercise != nil && (session.phase == .question || outcome != nil)
     }
 
     var body: some View {
@@ -81,36 +85,22 @@ struct PracticeView: View {
         HStack(spacing: 14) {
             GlassCircleButton(systemName: "chevron.down") { close() }
                 .foregroundStyle(theme.ink)
-            scrubber
-            if session.exercise != nil && session.phase != .checkpoint && session.phase != .empty { tools }
+            if inQuestion || session.phase == .groupDone {
+                GroupProgressView(session: session)
+            } else {
+                Spacer()
+            }
+            if session.phase == .groupDone {
+                GlassCircleButton(systemName: "arrow.right") { session.skipSpelling() }
+                    .foregroundStyle(theme.ink)
+                    .accessibilityLabel("跳过拼写")
+            } else if inQuestion {
+                tools
+            }
         }
         .padding(.horizontal, 18)
         .padding(.top, 6)
         .padding(.bottom, 8)
-    }
-
-    private var scrubber: some View {
-        let done = session.roundAnswers
-        let total = session.roundSize
-        return VStack(spacing: 5) {
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(theme.ink.opacity(0.14))
-                    Capsule().fill(theme.ink.opacity(0.75))
-                        .frame(width: max(6, g.size.width * min(1, Double(done) / Double(max(total, 1)))))
-                }
-            }
-            .frame(height: 6)
-            HStack {
-                Text("\(done)")
-                Spacer()
-                Text("还剩 \(max(0, total - done))")
-            }
-            .font(.system(size: 11, weight: .regular, design: .rounded).monospacedDigit())
-            .foregroundStyle(theme.secondaryInk)
-            .contentTransition(.numericText())
-        }
-        .padding(.top, 14)
     }
 
     private var tools: some View {
@@ -121,10 +111,12 @@ struct PracticeView: View {
                 Image(systemName: starred ? "star.fill" : "star")
                     .foregroundStyle(starred ? Color.yellow : theme.ink)
             }
-            toolButton { session.master() } label: {
-                Text("斬").font(KanaFont.mincho(19, bold: true))
+            if session.canMaster {
+                toolButton { session.master() } label: {
+                    Text("斬").font(KanaFont.mincho(19, bold: true))
+                }
+                .accessibilityLabel("已经会了，不再出现")
             }
-            .accessibilityLabel("已经会了")
             Menu {
                 Button("再听一遍", systemImage: "speaker.wave.2") { speakPrompt() }
                 Button("慢速播放", systemImage: "tortoise") { speakPrompt(slow: true) }
@@ -163,29 +155,31 @@ struct PracticeView: View {
     @ViewBuilder
     private var content: some View {
         switch session.phase {
-        case .checkpoint:
-            CheckpointView(session: session)
-        case .empty:
-            EmptyPracticeView(session: session)
+        case .groupDone:
+            GroupDoneView(session: session)
+        case .summary:
+            GroupSummaryView(session: session, openKana: { detail = $0 }, openWord: { wordDetail = $0 })
+        case .dayDone:
+            DayDoneView(session: session)
         case .question, .feedback:
             if let ex = session.exercise {
                 ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        exerciseHeader(ex)
-                        exerciseBody(ex)
-                        if let o = outcome { feedback(ex, o).id("feedback") }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 22) {
+                            exerciseHeader(ex)
+                            exerciseBody(ex)
+                            if let o = outcome { feedback(ex, o).id("feedback") }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 24)
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
-                .onChange(of: outcome) { _, o in
-                    guard o != nil else { return }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(120))
-                        withAnimation(.smooth) { proxy.scrollTo("feedback", anchor: .bottom) }
+                    .onChange(of: outcome) { _, o in
+                        guard o != nil else { return }
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(120))
+                            withAnimation(.smooth) { proxy.scrollTo("feedback", anchor: .bottom) }
+                        }
                     }
-                }
                 }
                 .scrollIndicators(.hidden)
                 .scrollEdgeEffectStyle(.soft, for: .all)
@@ -203,11 +197,6 @@ struct PracticeView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(theme.ink.opacity(0.07), in: .capsule)
-            if let d = ex.dimension {
-                Label(d.label, systemImage: d.icon)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(theme.accent)
-            }
             if let o = outcome, o.correct, let g = o.grade {
                 Label(String(format: "%.1f 秒　%@", o.seconds, g.label), systemImage: "bolt.fill")
                     .font(.system(size: 13, weight: .medium))
@@ -222,21 +211,22 @@ struct PracticeView: View {
 
     @ViewBuilder
     private func exerciseBody(_ ex: Exercise) -> some View {
-        if let w = ex.vocab {
-            WordExerciseBody(exercise: ex, word: w, outcome: outcome, text: $text,
-                             onKey: { session.noteKeystroke() },
-                             submit: { session.submit(text) },
-                             choose: { session.choose($0) },
-                             open: { wordDetail = $0 })
-        } else if let item = ex.item {
-            switch ex.kind {
-            case .intro:
-                IntroCard(item: item)
-            case .recall, .wordReading:
-                TypingExercise(exercise: ex, item: item, outcome: outcome, text: $text,
-                               onKey: { session.noteKeystroke() },
-                               submit: { session.submit(text) })
-            default:
+        switch ex.kind {
+        case .intro:
+            if let item = ex.item { IntroCard(item: item) }
+        case .wordIntro:
+            if let w = ex.vocab { WordIntroCard(word: w) }
+        case .recall, .wordSpell:
+            SpellExercise(exercise: ex, outcome: outcome, hints: session.hints, text: $text,
+                          onKey: { session.noteKeystroke() },
+                          submit: { session.submit(text) })
+        case .wordMeaning, .wordConfusion:
+            if let w = ex.vocab {
+                WordChoiceExercise(exercise: ex, word: w, outcome: outcome,
+                                   choose: { session.choose($0) }, open: { wordDetail = $0 })
+            }
+        case .kanaToRomaji, .confusion:
+            if let item = ex.item {
                 ChoiceExercise(exercise: ex, item: item, outcome: outcome, choose: { session.choose($0) })
             }
         }
@@ -247,11 +237,7 @@ struct PracticeView: View {
         if let w = ex.vocab {
             VocabReveal(exercise: ex, word: w, outcome: o) { wordDetail = w }
         } else if let item = ex.item {
-            if let word = ex.word, ex.kind == .wordReading || ex.kind == .dictation {
-                WordReveal(word: word, focus: item, outcome: o)
-            } else if !o.correct {
-                MistakeCard(item: item, confusedWith: o.confusedWith, typed: o.typed) { detail = item }
-            }
+            KanaReveal(item: item, outcome: o) { detail = item }
         }
     }
 
@@ -261,42 +247,51 @@ struct PracticeView: View {
     private var bottomBar: some View {
         let green = Color.hex(0x1E9E86), red = Color.hex(0xEF4B3C)
         switch session.phase {
-        case .checkpoint:
-            GlassActionBar(actions: [
-                BarAction(id: "b", title: "结束", color: theme.secondaryInk) { close() },
-                BarAction(id: "a", title: "继续", color: green, prominent: true) { session.continueAfterCheckpoint() },
+        case .groupDone:
+            let missed = session.missedCount
+            GlassActionBar(actions: missed > 0 ? [
+                BarAction(id: "b", title: "拼错的 \(missed) 个", color: red) { session.spell(onlyMissed: true) },
+                BarAction(id: "a", title: "拼全部 \(session.askedCount) 个", color: green, prominent: true) { session.spell(onlyMissed: false) },
+            ] : [
+                BarAction(id: "a", title: "拼全部 \(session.askedCount) 个", color: green, prominent: true) { session.spell(onlyMissed: false) },
             ], namespace: glass)
-        case .empty:
-            TimelineView(.periodic(from: .now, by: 15)) { _ in
-                // a ten-minute check came due while this screen was open → carry on with it
-                let ready = (session.waitingSteps.next ?? .distantFuture) <= .now
+            .padding(.horizontal, missed > 0 ? 0 : 50)
+        case .summary:
+            GlassActionBar(actions: [
+                BarAction(id: "b", title: "先到这里", color: theme.secondaryInk) { close() },
+                BarAction(id: "a", title: "继续", color: green, prominent: true) { session.continueAfterSummary() },
+            ], namespace: glass)
+        case .dayDone:
+            if session.canLearnMore {
                 GlassActionBar(actions: [
                     BarAction(id: "b", title: "回首页", color: theme.secondaryInk) { close() },
-                    ready ? BarAction(id: "a", title: "继续", color: green, prominent: true) { session.continueAfterCheckpoint() }
-                          : BarAction(id: "a", title: "再学 5 个新的", color: green, prominent: true) { session.allowMoreNew() },
+                    BarAction(id: "a", title: "再学一组新的", color: green, prominent: true) { session.learnMore() },
                 ], namespace: glass)
-            }
-        case .feedback(let o):
-            if let ex = session.exercise, session.waitsForNext(ex, o) {
+            } else {
                 GlassActionBar(actions: [
-                    BarAction(id: "a", title: "下一题", color: green, prominent: true) { session.next() },
+                    BarAction(id: "a", title: "回首页", color: green, prominent: true) { close() },
                 ], namespace: glass)
                 .padding(.horizontal, 70)
             }
+        case .feedback:
+            GlassActionBar(actions: [
+                BarAction(id: "a", title: "继续", color: green, prominent: true, icon: "arrow.right") { session.next() },
+            ], namespace: glass)
+            .padding(.horizontal, 70)
         case .question:
             if let ex = session.exercise {
-                switch ex.kind {
-                case .intro, .wordIntro:
+                if ex.kind.isIntro {
                     GlassActionBar(actions: [
                         BarAction(id: "b", title: "已经会了", color: theme.secondaryInk) { session.acknowledgeIntro(alreadyKnown: true) },
                         BarAction(id: "a", title: "记住了", color: green, prominent: true) { session.acknowledgeIntro(alreadyKnown: false) },
                     ], namespace: glass)
-                case .recall, .wordReading, .wordReadingInput:
+                } else if ex.kind.isTyping {
                     GlassActionBar(actions: [
-                        BarAction(id: "b", title: "不知道", color: red) { session.giveUp() },
-                        BarAction(id: "a", title: "确定", color: green, prominent: true) { session.submit(text) },
+                        BarAction(id: "b", title: "不知道", color: red, icon: "xmark") { session.giveUp() },
+                        BarAction(id: "h", title: "提示", color: Color.hex(0xE0A526), icon: "lightbulb") { session.hint() },
+                        BarAction(id: "a", title: "确定", color: green, prominent: true, icon: "arrow.right") { session.submit(text) },
                     ], namespace: glass)
-                default:
+                } else {
                     GlassActionBar(actions: [
                         BarAction(id: "b", title: "不知道", color: red) { session.giveUp() },
                     ], namespace: glass)
@@ -315,8 +310,6 @@ struct PracticeView: View {
         switch ex.kind {
         case .intro, .wordIntro:
             if store.prefs.autoPlay { speakPrompt(delay: 300) }
-        case .listening, .dictation, .wordListening, .wordForm:
-            speakPrompt(delay: 250)
         case .confusion where !ex.showGlyph:
             speakPrompt(delay: 250)
         case .wordConfusion where ex.dimension == .form:
@@ -327,20 +320,15 @@ struct PracticeView: View {
 
     private func onPhase(_ phase: PracticePhase) {
         guard case .feedback(let o) = phase, let ex = session.exercise else { return }
-        if let v = ex.vocab {
-            // the sound joins the picture once the answer is in (unless the sound was the question)
-            let heard = ex.kind == .wordListening || ex.kind == .wordForm || (ex.kind == .wordConfusion && ex.dimension == .form)
-            if store.prefs.autoPlay && (!heard || !o.correct) { speak(v.speechText) }
-        } else if let w = ex.word, ex.kind == .wordReading || ex.kind == .dictation {
-            if store.prefs.autoPlay || ex.kind == .wordReading { speak(w.w) }
-        } else if !o.correct, store.prefs.autoPlay, let item = ex.item {
-            speak(item.speechText)
-        }
+        // the sound joins the answer card (unless the sound was the question and it was answered right)
+        let heard = (ex.kind == .confusion && !ex.showGlyph) || (ex.kind == .wordConfusion && ex.dimension == .form)
+        guard store.prefs.autoPlay, !heard || !o.correct else { return }
+        if let v = ex.vocab { speak(v.speechText) } else if let item = ex.item { speak(item.speechText) }
     }
 
     private func speakPrompt(slow: Bool = false, delay: Int = 0) {
         guard let ex = session.exercise else { return }
-        speak(ex.vocab?.speechText ?? ex.word.map(\.w) ?? ex.item?.speechText ?? "", slow: slow, delay: delay)
+        speak(ex.vocab?.speechText ?? ex.item?.speechText ?? "", slow: slow, delay: delay)
     }
 
     private func speak(_ s: String, slow: Bool = false, delay: Int = 0) {
@@ -358,7 +346,57 @@ struct PracticeView: View {
     }
 }
 
-// MARK: - 01 Intro
+// MARK: - Progress dots
+
+/// 「复习　3/10」 over a row of dots, one per item: green right, red wrong (coming back), orange
+/// wrong then right; the one on screen is ringed.
+struct GroupProgressView: View {
+    let session: PracticeSession
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = session.progress
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(session.stageLabel)
+                Spacer()
+                Text("\(p.cleared)/\(p.total)")
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+            .font(.system(size: 12, weight: .medium, design: .rounded))
+            .foregroundStyle(theme.secondaryInk)
+            HStack(spacing: 4) {
+                ForEach(Array(p.dots.enumerated()), id: \.offset) { _, d in
+                    Capsule()
+                        .fill(color(d.state))
+                        .frame(height: 6)
+                        .frame(maxWidth: .infinity)
+                        .overlay {
+                            if d.current { Capsule().strokeBorder(theme.ink.opacity(0.75), lineWidth: 1.5).padding(-2) }
+                        }
+                }
+            }
+            .animation(.smooth(duration: 0.3), value: p.dots)
+        }
+        .padding(.top, 10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(session.stageLabel) \(p.cleared)/\(p.total)")
+    }
+
+    private func color(_ s: ProgressDot.State) -> Color {
+        switch s {
+        case .todo: theme.ink.opacity(0.14)
+        case .seen: theme.ink.opacity(0.7)
+        case .right: Color.hex(0x1E9E86)
+        case .wrong: Color.hex(0xEF4B3C)
+        case .fixed: Color.hex(0xE0A526)
+        case .skipped: theme.ink.opacity(0.32)
+        }
+    }
+}
+
+// MARK: - New kana
 
 struct IntroCard: View {
     let item: KanaItem
@@ -399,18 +437,7 @@ struct IntroCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let w = item.words.first {
                     Divider().opacity(0.4)
-                    Button { Speaker.shared.speak(w.w) } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(highlighted(w.w, item.kana, accent: theme.accent))
-                                .font(KanaFont.font(store.prefs.fontStyle, size: 22, bold: false))
-                            if w.s != w.w { Text(w.s).font(.system(size: 15)).foregroundStyle(theme.secondaryInk) }
-                            Spacer()
-                            Text(w.m).font(.system(size: 15))
-                            Image(systemName: "speaker.wave.2").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
+                    ExampleWordRow(word: w, kana: item.kana)
                 }
             }
             .foregroundStyle(theme.ink.opacity(0.88))
@@ -419,7 +446,30 @@ struct IntroCard: View {
     }
 }
 
-// MARK: - Choice exercises (02 識別, reverse, listening, confusion, counterpart, dictation)
+/// An example word with the kana highlighted; tap to hear it.
+struct ExampleWordRow: View {
+    let word: ExampleWord
+    let kana: String
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button { Speaker.shared.speak(word.w) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(highlighted(word.w, kana, accent: theme.accent))
+                    .font(KanaFont.font(store.prefs.fontStyle, size: 22, bold: false))
+                if word.s != word.w { Text(word.s).font(.system(size: 15)).foregroundStyle(theme.secondaryInk) }
+                Spacer()
+                Text(word.m).font(.system(size: 15))
+                Image(systemName: "speaker.wave.2").font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Choosing (kana → reading, and mix-up drills)
 
 struct ChoiceExercise: View {
     let exercise: Exercise
@@ -438,32 +488,9 @@ struct ChoiceExercise: View {
 
     @ViewBuilder
     private var prompt: some View {
-        let ex = exercise
-        switch ex.kind {
-        case .listening, .dictation:
-            VStack(spacing: 10) {
-                SpeakButton(text: ex.word?.w ?? item.speechText)
-                Text(ex.kind == .dictation ? "听到的是哪个单词？" : "听到的是哪个假名？")
-                    .font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
-            }
-            .frame(maxWidth: .infinity)
-        case .romajiToKana:
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.romaji)
-                    .font(.system(size: 72, weight: .regular, design: .rounded))
-                    .foregroundStyle(theme.ink)
-                Text("用\(item.script.label)怎么写？")
-                    .font(.system(size: 15, weight: .regular)).foregroundStyle(theme.secondaryInk)
-            }
-        case .counterpart:
-            VStack(alignment: .leading, spacing: 6) {
-                KanaGlyph(text: item.kana, size: 110)
-                Text("对应的\(ex.target?.script.label ?? "")是？")
-                    .font(.system(size: 15, weight: .regular)).foregroundStyle(theme.secondaryInk)
-            }
-        case .confusion:
+        if exercise.kind == .confusion {
             VStack(alignment: .leading, spacing: 10) {
-                if ex.showGlyph {
+                if exercise.showGlyph {
                     KanaGlyph(text: item.kana, size: 120)
                 } else {
                     SpeakButton(text: item.speechText).frame(maxWidth: .infinity)
@@ -471,7 +498,7 @@ struct ChoiceExercise: View {
                 Text("之前混淆过的组合，仔细看清楚再选。")
                     .font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
             }
-        default:
+        } else {
             KanaGlyph(text: item.kana, size: 130)
         }
     }
@@ -480,22 +507,18 @@ struct ChoiceExercise: View {
     private var options: some View {
         let ex = exercise
         GlassEffectContainer(spacing: 12) {
-            if ex.kind == .dictation {
-                VStack(spacing: 12) { ForEach(ex.options) { button($0, style: .word) } }
-            } else if ex.optionsAreGlyphs {
+            if ex.optionsAreGlyphs {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: ex.options.count == 3 ? 3 : 2),
                           spacing: 14) {
-                    ForEach(ex.options) { button($0, style: .glyph) }
+                    ForEach(ex.options) { button($0, glyph: true) }
                 }
             } else {
-                VStack(spacing: 12) { ForEach(ex.options) { button($0, style: .romaji) } }
+                VStack(spacing: 12) { ForEach(ex.options) { button($0, glyph: false) } }
             }
         }
     }
 
-    private enum Style { case glyph, romaji, word }
-
-    private func button(_ c: Choice, style: Style) -> some View {
+    private func button(_ c: Choice, glyph: Bool) -> some View {
         let state = optionState(c)
         let tint: Color? = switch state {
         case .right: Color.hex(0x1E9E86).opacity(0.45)
@@ -504,17 +527,14 @@ struct ChoiceExercise: View {
         }
         return Button { choose(c) } label: {
             Group {
-                switch style {
-                case .glyph:
+                if glyph {
                     Text(c.label)
                         .font(KanaFont.font(store.prefs.fontStyle, size: c.label.count > 1 ? 36 : 46))
                         .frame(maxWidth: .infinity)
                         .frame(height: 100)
-                case .romaji, .word:
+                } else {
                     HStack {
-                        Text(c.label)
-                            .font(style == .word ? KanaFont.font(store.prefs.fontStyle, size: 26, bold: false)
-                                  : .system(size: 28, weight: .regular, design: .rounded))
+                        Text(c.label).font(.system(size: 28, weight: .regular, design: .rounded))
                         Spacer()
                         if state == .right { Image(systemName: "checkmark").font(.title3.bold()) }
                         if state == .wrong { Image(systemName: "xmark").font(.title3.bold()) }
@@ -561,12 +581,14 @@ struct SpeakButton: View {
     }
 }
 
-// MARK: - Typing (03 想起, 04 読解)
+// MARK: - Spelling
 
-struct TypingExercise: View {
+/// 拼写: type the reading in romaji. A kana shows its glyph; a word shows its meaning (and its
+/// kanji, when it has some; a kana word would give its own answer away).
+struct SpellExercise: View {
     let exercise: Exercise
-    let item: KanaItem
     let outcome: Outcome?
+    let hints: Int
     @Binding var text: String
     let onKey: () -> Void
     let submit: () -> Void
@@ -575,21 +597,14 @@ struct TypingExercise: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            if let w = exercise.word {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(w.w)
-                        .font(KanaFont.font(store.prefs.fontStyle, size: w.w.count > 5 ? 52 : 68))
-                        .foregroundStyle(theme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    Text("用罗马音写出读音")
-                        .font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
-                }
-            } else {
-                KanaGlyph(text: item.kana, size: 130)
+        VStack(alignment: .leading, spacing: 22) {
+            prompt
+            if hints > 0, outcome == nil, let h = hintText {
+                Label(h, systemImage: "lightbulb.fill")
+                    .font(.system(size: 22, weight: .regular, design: .rounded))
+                    .foregroundStyle(Color.hex(0xC98A12))
+                    .transition(.opacity)
             }
-
             TextField("罗马音", text: $text)
                 .font(.system(size: 30, weight: .regular, design: .rounded))
                 .multilineTextAlignment(.center)
@@ -603,14 +618,53 @@ struct TypingExercise: View {
                 .disabled(outcome != nil)
                 .padding(.vertical, 18)
                 .glassEffect(.regular.tint(tint), in: .rect(cornerRadius: 22, style: .continuous))
-
-            if let o = outcome, !o.correct, exercise.word == nil {
-                Text(o.gaveUp ? "正确答案：\(item.romaji)" : "正确答案：\(item.romaji)（你的答案：\(o.typed ?? "")）")
-                    .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(Color.hex(0xEF4B3C))
-            }
         }
         .onAppear { focused = true }
+    }
+
+    @ViewBuilder
+    private var prompt: some View {
+        if let w = exercise.vocab {
+            VStack(alignment: .leading, spacing: 8) {
+                if w.hasKanji {
+                    WordHeading(word: w, size: 72, showReading: false)
+                    Text(w.meaning)
+                        .font(.system(size: 19, weight: .regular))
+                        .foregroundStyle(theme.ink.opacity(0.75))
+                    caption("怎么读？用罗马音输入")
+                } else {
+                    Text(w.meaning)
+                        .font(.system(size: 32, weight: .regular))
+                        .foregroundStyle(theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    caption("用日语怎么说？用罗马音输入（\(w.posLabel)）")
+                }
+            }
+        } else if let item = exercise.item {
+            VStack(alignment: .leading, spacing: 8) {
+                KanaGlyph(text: item.kana, size: 130)
+                caption("用罗马音输入读音")
+            }
+        }
+    }
+
+    /// One more character of the answer per 💡
+    private var hintText: String? {
+        if let w = exercise.vocab {
+            let r = Array(w.reading)
+            let n = min(hints, r.count)
+            return String(r.prefix(n)) + String(repeating: "＿", count: r.count - n)
+        }
+        if let item = exercise.item {
+            let r = Array(item.romaji)
+            let n = min(hints, r.count)
+            return String(r.prefix(n)) + String(repeating: "_", count: r.count - n)
+        }
+        return nil
+    }
+
+    private func caption(_ s: String) -> some View {
+        Text(s).font(.system(size: 14, weight: .regular)).foregroundStyle(theme.secondaryInk)
     }
 
     private var tint: Color? {
@@ -619,29 +673,33 @@ struct TypingExercise: View {
     }
 }
 
-// MARK: - Feedback
+// MARK: - Answer card (kana)
 
-struct MistakeCard: View {
+/// After every kana answer: the kana and its reading, the mix-up if there was one, the memory aid
+/// and an example word.
+struct KanaReveal: View {
     let item: KanaItem
-    let confusedWith: KanaItem?
-    let typed: String?
+    let outcome: Outcome
     let more: () -> Void
     @Environment(StudyStore.self) private var store
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let other = confusedWith {
+            if let other = outcome.confusedWith {
                 HStack(spacing: 0) {
                     column(item, highlight: true)
                     Image(systemName: "arrow.left.arrow.right").foregroundStyle(theme.secondaryInk)
                     column(other, highlight: false)
                 }
-                Text("已把「\(item.kana)」和「\(other.kana)」记为易混淆组合，之后会集中练习。")
+                Text("已把「\(item.kana)」和「\(other.kana)」记为易混淆组合，可以在统计里专门练。")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.secondaryInk)
             } else {
-                HStack(alignment: .lastTextBaseline, spacing: 14) {
+                HStack(alignment: .center, spacing: 14) {
+                    Image(systemName: outcome.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(outcome.correct ? Color.hex(0x1E9E86) : Color.hex(0xEF4B3C))
                     Text(item.kana).font(KanaFont.font(store.prefs.fontStyle, size: 52))
                     Text(item.romaji).font(.system(size: 30, design: .rounded)).foregroundStyle(theme.accent)
                     Spacer()
@@ -653,8 +711,14 @@ struct MistakeCard: View {
                 }
                 .foregroundStyle(theme.ink)
             }
+            if !outcome.correct, let typed = outcome.typed {
+                Text("你的答案：\(typed)").font(.system(size: 14)).foregroundStyle(Color.hex(0xEF4B3C))
+            }
             if !item.mnemonic.isEmpty {
                 Label(item.mnemonic, systemImage: "lightbulb").font(.system(size: 15))
+            }
+            if let w = item.words.first {
+                ExampleWordRow(word: w, kana: item.kana)
             }
             Button(action: more) {
                 Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .regular))
@@ -684,114 +748,52 @@ struct MistakeCard: View {
     }
 }
 
-/// After reading / hearing a word: kanji, meaning and a kana-by-kana breakdown.
-struct WordReveal: View {
-    let word: WordEntry
-    let focus: KanaItem
-    let outcome: Outcome
-    @Environment(StudyStore.self) private var store
-    @Environment(\.theme) private var theme
+// MARK: - Group done
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: outcome.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .foregroundStyle(outcome.correct ? Color.hex(0x1E9E86) : Color.hex(0xEF4B3C))
-                Text(word.romaji).font(.system(size: 24, weight: .regular, design: .rounded))
-                Spacer()
-                Button { Speaker.shared.speak(word.w) } label: {
-                    Image(systemName: "speaker.wave.2.fill").padding(10)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-            }
-            if !outcome.correct, let typed = outcome.typed {
-                Text("你的答案：\(typed)").font(.system(size: 14)).foregroundStyle(Color.hex(0xEF4B3C))
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(word.written ?? word.w).font(KanaFont.mincho(40, bold: true))
-                Text(word.m).font(.system(size: 18)).foregroundStyle(theme.ink.opacity(0.8))
-            }
-            HStack(spacing: 6) {
-                ForEach(Array(word.parts.enumerated()), id: \.offset) { _, p in
-                    VStack(spacing: 2) {
-                        Text(p.kana).font(KanaFont.font(store.prefs.fontStyle, size: 22))
-                        Text(p.romaji).font(.system(size: 11, design: .rounded)).foregroundStyle(theme.secondaryInk)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(p.id == focus.id ? theme.accent.opacity(0.16) : theme.ink.opacity(0.05),
-                                in: .rect(cornerRadius: 10))
-                }
-            }
-        }
-        .foregroundStyle(theme.ink)
-        .contentCard(theme, padding: 18)
-        .transition(.opacity.combined(with: .offset(y: 12)))
-    }
-}
-
-// MARK: - Checkpoint & empty
-
-struct CheckpointView: View {
+/// 本组复习完成 — how the group went, and the offer to spell (the buttons are in the bottom bar,
+/// → on top skips to the summary).
+struct GroupDoneView: View {
     let session: PracticeSession
     @Environment(StudyStore.self) private var store
     @Environment(\.theme) private var theme
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("告一段落").font(KanaFont.mincho(34, bold: true))
-                    Text("可以继续，也可以先到这里。下一题会根据记忆状态自动安排。")
-                        .font(.system(size: 14)).foregroundStyle(theme.secondaryInk)
-                    WaitingStepsNote(session: session)
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(session.groupDoneTitle)
+                        .font(KanaFont.mincho(34, bold: true))
+                        .foregroundStyle(theme.ink)
+                    Text(session.missedCount == 0 ? "全部答对了。拼一拼读音，记得更牢。"
+                                                  : "答错 \(session.missedCount) 个。拼一拼读音，加强记忆。")
+                        .font(.system(size: 15))
+                        .foregroundStyle(theme.secondaryInk)
                 }
-                .foregroundStyle(theme.ink)
-                .padding(.top, 20)
+                .padding(.top, 24)
 
-                let newWords = session.roundNew.filter { $0.hasPrefix("w:") }.count
                 HStack(spacing: 12) {
-                    metric("正确率", session.roundAccuracy.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
-                    metric("平均反应", session.roundAverage.map { String(format: "%.1f 秒", $0) } ?? "–")
-                    metric(newWords > 0 ? "新学" : "新假名", "\(session.roundNew.count)")
+                    count("答对", session.rightCount, Color.hex(0x1E9E86))
+                    count("答错", session.missedCount, Color.hex(0xEF4B3C))
                 }
 
-                let kanaEntries = session.roundItems.filter { KanaLibrary.shared.item($0.id) != nil }
-                let wordEntries = session.roundItems.compactMap { e in
-                    VocabLibrary.shared.word(unit: e.id).map { (word: $0, clean: e.clean) }
-                }
-                if !wordEntries.isEmpty {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                        ForEach(wordEntries, id: \.word.id) { e in
-                            WordChip(word: e.word, missed: !e.clean)
-                                .onTapGesture { Speaker.shared.speak(e.word.speechText) }
-                        }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                    ForEach(session.items.filter { $0.result != .skipped }) { it in
+                        Text(shortLabel(it))
+                            .font(KanaFont.font(store.prefs.fontStyle, size: it.kana != nil ? 26 : 17))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .foregroundStyle(theme.ink)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .padding(.horizontal, 4)
+                            .background(resultColor(it.result).opacity(0.16), in: .rect(cornerRadius: 12, style: .continuous))
                     }
-                    .contentCard(theme, padding: 12)
                 }
-                if !kanaEntries.isEmpty {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
-                        ForEach(kanaEntries.indices, id: \.self) { i in
-                            let entry = kanaEntries[i]
-                            if let item = KanaLibrary.shared.item(entry.id) {
-                                HeatCell(item: item, height: 64)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if !entry.clean {
-                                            Circle().fill(Color.hex(0xEF4B3C)).frame(width: 7, height: 7).padding(6)
-                                        }
-                                    }
-                                    .onTapGesture { Speaker.shared.speak(item.speechText) }
-                            }
-                        }
-                    }
-                    .contentCard(theme, padding: 12)
-                }
-                if session.roundConfusions > 0 {
-                    Label("记录了 \(session.roundConfusions) 个易混淆组合", systemImage: "arrow.left.arrow.right")
-                        .font(.system(size: 14, weight: .regular))
-                        .foregroundStyle(theme.ink.opacity(0.8))
-                }
+                .contentCard(theme, padding: 12)
+
+                Text("拼写只是加强记忆，跳过也没关系。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(theme.secondaryInk)
             }
             .padding(.horizontal, 24)
         }
@@ -799,47 +801,191 @@ struct CheckpointView: View {
         .transition(.opacity)
     }
 
-    private func metric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
-            Text(value).font(.system(size: 26, weight: .regular, design: .rounded)).foregroundStyle(theme.ink)
-                .lineLimit(1).minimumScaleFactor(0.7)
+    private func count(_ title: String, _ n: Int, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+            Text("\(n)").font(.system(size: 34, weight: .semibold, design: .rounded)).foregroundStyle(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentCard(theme, padding: 14)
     }
 }
 
-struct EmptyPracticeView: View {
+private func shortLabel(_ it: GroupItem) -> String {
+    if let k = it.kana { return k.kana }
+    if let w = it.word { return w.written }
+    if let p = it.pair, p.count == 2 { return "\(confusionLabel(p[0]))⇄\(confusionLabel(p[1]))" }
+    return it.id
+}
+
+private func resultColor(_ r: ItemResult) -> Color {
+    switch r {
+    case .right: Color.hex(0x1E9E86)
+    case .missed: Color.hex(0xEF4B3C)
+    case .recovered: Color.hex(0xE0A526)
+    case .pending, .skipped: .gray
+    }
+}
+
+// MARK: - Summary
+
+/// 小结 — each item of the group with how it went, then today's count and what's left.
+struct GroupSummaryView: View {
     let session: PracticeSession
+    let openKana: (KanaItem) -> Void
+    let openWord: (Vocab) -> Void
+    @Environment(StudyStore.self) private var store
     @Environment(\.theme) private var theme
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("今天的份完成了").font(KanaFont.mincho(32, bold: true)).foregroundStyle(theme.ink)
-            Text("现在没有需要复习的假名或单词，也可以再多学几个新的。")
-                .font(.system(size: 15)).foregroundStyle(theme.secondaryInk)
-            WaitingStepsNote(session: session)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("小结")
+                    .font(KanaFont.mincho(34, bold: true))
+                    .foregroundStyle(theme.ink)
+                    .padding(.top, 20)
+
+                VStack(spacing: 0) {
+                    ForEach(Array(session.items.enumerated()), id: \.element.id) { i, it in
+                        if i > 0 { Divider().opacity(0.35) }
+                        row(it)
+                    }
+                }
+                .contentCard(theme, padding: 6)
+
+                Text(session.summaryNote)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(theme.ink.opacity(0.8))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .transition(.opacity)
+    }
+
+    private func row(_ it: GroupItem) -> some View {
+        let (label, color) = status(it)
+        return HStack(spacing: 12) {
+            Button { speak(it) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if let k = it.kana {
+                        Text(k.kana).font(KanaFont.font(store.prefs.fontStyle, size: 30))
+                        Text(k.romaji).font(.system(size: 15, design: .rounded)).foregroundStyle(theme.secondaryInk)
+                    } else if let w = it.word {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(w.written).font(KanaFont.font(store.prefs.fontStyle, size: 22))
+                                if w.reading != w.written {
+                                    Text(w.reading).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+                                }
+                            }
+                            Text(w.meaning).font(.system(size: 13)).foregroundStyle(theme.secondaryInk).lineLimit(1)
+                        }
+                    } else {
+                        Text(shortLabel(it)).font(KanaFont.font(store.prefs.fontStyle, size: 22))
+                    }
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(theme.ink)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            Text(label)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(color)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(color.opacity(0.13), in: .capsule)
+            if it.kana != nil || it.word != nil {
+                Button { open(it) } label: {
+                    Image(systemName: "info.circle").font(.system(size: 17)).foregroundStyle(theme.secondaryInk)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("查看详情")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    private func status(_ it: GroupItem) -> (String, Color) {
+        let green = Color.hex(0x1E9E86), red = Color.hex(0xEF4B3C)
+        switch it.result {
+        case .skipped: return ("已斩", theme.secondaryInk)
+        case .pending: return ("没答", theme.secondaryInk)
+        case .right:
+            switch session.kind {
+            case .review: return ("复习完成", green)
+            case .new: return ("新学会", green)
+            case .weak, .confusion: return ("答对了", green)
+            }
+        case .missed, .recovered:
+            switch session.kind {
+            case .review: return ("忘了", red)
+            case .new: return ("还不熟", red)
+            case .weak, .confusion: return ("答错了", red)
+            }
+        }
+    }
+
+    private func speak(_ it: GroupItem) {
+        if let k = it.kana { Speaker.shared.speak(k.speechText) } else if let w = it.word { Speaker.shared.speak(w.speechText) }
+    }
+
+    private func open(_ it: GroupItem) {
+        if let k = it.kana { openKana(k) } else if let w = it.word { openWord(w) }
+    }
+}
+
+// MARK: - Day done
+
+/// 今日完成
+struct DayDoneView: View {
+    let session: PracticeSession
+    @Environment(StudyStore.self) private var store
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let t = store.today
+        let accuracy: Int? = t.reviewed == 0 ? nil : Int((Double(t.correct) / Double(t.reviewed) * 100).rounded())
+        VStack(alignment: .leading, spacing: 22) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 54))
+                .foregroundStyle(Color.hex(0x1E9E86))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(session.focus == .auto ? "今日完成" : "练完了")
+                    .font(KanaFont.mincho(36, bold: true))
+                    .foregroundStyle(theme.ink)
+                Text(session.focus == .auto ? "今天要复习的和要学的都完成了，明天见。" : "这一轮能练的都练过了。")
+                    .font(.system(size: 15))
+                    .foregroundStyle(theme.secondaryInk)
+            }
+            HStack(spacing: 12) {
+                metric("复习", "\(store.reviewedUnitsToday)", "个")
+                metric("新学", "\(store.learnedUnitsToday)", "个")
+                metric("正确率", accuracy.map { "\($0)" } ?? "–", "%")
+            }
         }
         .padding(.horizontal, 28)
         .padding(.top, 40)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .transition(.opacity)
     }
-}
 
-/// New and just-forgotten items are checked again about ten minutes later; say so when a run stops before then.
-struct WaitingStepsNote: View {
-    let session: PracticeSession
-    @Environment(\.theme) private var theme
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { _ in
-            let w = session.waitingSteps
-            if w.count > 0, let next = w.next {
-                let minutes = max(1, Int((next.timeIntervalSinceNow / 60).rounded(.up)))
-                Label(next <= .now ? "还有 \(w.count) 个可以再考一次了" : "还有 \(w.count) 个约 \(minutes) 分钟后再考一次巩固",
-                      systemImage: "clock")
-                    .font(.system(size: 14))
-                    .foregroundStyle(theme.accent)
+    private func metric(_ title: String, _ value: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 13)).foregroundStyle(theme.secondaryInk)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.system(size: 28, weight: .semibold, design: .rounded)).foregroundStyle(theme.ink)
+                Text(unit).font(.system(size: 12)).foregroundStyle(theme.secondaryInk)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentCard(theme, padding: 14)
     }
 }

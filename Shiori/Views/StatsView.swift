@@ -330,8 +330,8 @@ struct StatsView: View {
                         .foregroundStyle(theme.secondaryInk)
                 }
             }
-            Text(empty ? "答错过的组合会记在这里，练习中会自动出辨别题。"
-                       : "你真正答错过的组合。练习中会自动出辨别题，答得又快又对，记录就会慢慢减少。")
+            Text(empty ? "答错过的组合会记在这里。"
+                       : "你真正答错过的组合。点下面的按钮专门练，答得又快又对，记录就会慢慢减少。")
                 .font(.system(size: 12))
                 .foregroundStyle(theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)

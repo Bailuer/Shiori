@@ -87,6 +87,8 @@ struct BarAction: Identifiable {
     let title: String
     let color: Color
     var prominent = false
+    /// shown instead of the title (the title stays as the accessibility label)
+    var icon: String? = nil
     let action: () -> Void
 }
 
@@ -102,9 +104,16 @@ struct GlassActionBar: View {
                 ForEach(actions) { a in
                     Button(action: a.action) {
                         VStack(spacing: 7) {
-                            Text(a.title)
-                                .font(.system(size: 18, weight: .medium))
-                                .foregroundStyle(theme.ink)
+                            if let icon = a.icon {
+                                Image(systemName: icon)
+                                    .font(.system(size: 21, weight: .semibold))
+                                    .foregroundStyle(theme.ink)
+                                    .frame(height: 22)
+                            } else {
+                                Text(a.title)
+                                    .font(.system(size: 18, weight: .medium))
+                                    .foregroundStyle(theme.ink)
+                            }
                             Capsule().fill(a.color).frame(width: 22, height: 4)
                         }
                         .frame(maxWidth: .infinity)
@@ -112,6 +121,7 @@ struct GlassActionBar: View {
                         .contentShape(.capsule)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(a.title)
                     .glassEffect(a.prominent ? .regular.tint(a.color.opacity(0.18)).interactive() : .regular.interactive(),
                                  in: .capsule)
                     .glassEffectID(a.id, in: namespace)

@@ -52,8 +52,12 @@ final class AppModel {
         if let s = PracticeSession(store: store, focus: focus) {
             session = s
         } else {
-            flash(focus == .confusion ? "还没有易混淆的组合"
-                  : "今天的学习都完成了 🎉")
+            let note = switch focus {
+            case .confusion: "还没有易混淆的组合"
+            case .weak: "还没有可以练的弱项"
+            case .auto: "今天的学习都完成了"
+            }
+            flash(note)
         }
     }
 

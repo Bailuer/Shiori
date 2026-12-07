@@ -39,9 +39,6 @@ struct SettingsView: View {
         @Bindable var store = store
         Form {
             Section {
-                Picker("每轮题数", selection: $store.prefs.roundSize) {
-                    ForEach([10, 20, 30, 50], id: \.self) { Text("\($0) 题").tag($0) }
-                }
                 Picker("每天新假名", selection: $store.prefs.dailyNew) {
                     ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0) 个").tag($0) }
                 }
@@ -52,7 +49,7 @@ struct SettingsView: View {
             } header: {
                 Text("学习")
             } footer: {
-                Text("下一题练什么，由记忆状态自动决定。复习、新假名、新单词和易混淆组合会混在一起出。当天要复习的超过 80 个时，新内容减半；超过 150 个时，当天暂停新内容。")
+                Text("每次先复习到期的，再学新的，10 个一组。假名和单词分开成组。当天要复习的超过 80 个时，新内容减半；超过 150 个时，当天暂停新内容。")
             }
 
             Section {
@@ -66,19 +63,6 @@ struct SettingsView: View {
                 Text("复习周期")
             } footer: {
                 Text(retentionNote(store.prefs.retention))
-            }
-
-            Section {
-                Toggle("罗马音 → 假名", isOn: $store.prefs.modeReverse)
-                Toggle("听音 → 假名", isOn: $store.prefs.modeListening)
-                Toggle("读单词", isOn: $store.prefs.modeWords)
-                Toggle("单词听写", isOn: $store.prefs.modeDictation)
-                Toggle("平假名 ↔ 片假名", isOn: $store.prefs.modeCounterpart)
-                Toggle("单词本（JLPT N5）", isOn: $store.prefs.modeVocab)
-            } header: {
-                Text("题型")
-            } footer: {
-                Text("「假名 → 读音」「输入读音」「易混假名」一直会出。单词本里，读音的假名都会了的单词才会出，分字形、读音、意思三项考。")
             }
 
             Section("假名字体") {

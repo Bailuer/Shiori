@@ -1,31 +1,5 @@
 import SwiftUI
 
-// MARK: - Router
-
-/// Body of a word exercise on the practice screen.
-struct WordExerciseBody: View {
-    let exercise: Exercise
-    let word: Vocab
-    let outcome: Outcome?
-    @Binding var text: String
-    let onKey: () -> Void
-    let submit: () -> Void
-    let choose: (Choice) -> Void
-    /// after answering: open another option's word
-    let open: (Vocab) -> Void
-
-    var body: some View {
-        switch exercise.kind {
-        case .wordIntro:
-            WordIntroCard(word: word)
-        case .wordReadingInput:
-            WordTypingExercise(exercise: exercise, word: word, outcome: outcome, text: $text, onKey: onKey, submit: submit)
-        default:
-            WordChoiceExercise(exercise: exercise, word: word, outcome: outcome, choose: choose, open: open)
-        }
-    }
-}
-
 // MARK: - Shared pieces
 
 /// Written form with its reading above it (furigana-style) when the two differ.
@@ -218,37 +192,20 @@ struct WordChoiceExercise: View {
     @ViewBuilder
     private var prompt: some View {
         let ex = exercise
-        switch ex.kind {
-        case .wordListening:
-            VStack(spacing: 10) {
-                SpeakButton(text: word.speechText)
-                caption("听到的单词是什么意思？")
-            }
-            .frame(maxWidth: .infinity)
-        case .wordFromMeaning:
+        switch dimension {
+        case .meaning:
             VStack(alignment: .leading, spacing: 8) {
-                Text(word.meaning)
-                    .font(.system(size: 34, weight: .regular))
-                    .foregroundStyle(theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                caption("用日语怎么说？（\(word.posLabel)）")
+                WordHeading(word: word, size: 76, showReading: ex.hint)
+                caption(ex.kind == .wordConfusion ? "之前混淆过的组合。意思是？" : "意思是？")
             }
-        default:
-            switch dimension {
-            case .meaning:
-                VStack(alignment: .leading, spacing: 8) {
-                    WordHeading(word: word, size: 76, showReading: ex.hint)
-                    caption(ex.kind == .wordConfusion ? "之前混淆过的组合。意思是？" : "意思是？")
-                }
-            case .reading:
-                VStack(alignment: .leading, spacing: 8) {
-                    WordHeading(word: word, size: 76, showReading: false)
-                    if ex.hint { meaningHint }
-                    caption(ex.kind == .wordConfusion ? "之前混淆过的组合。怎么读？" : "怎么读？")
-                }
-            case .form:
-                formPrompt
+        case .reading:
+            VStack(alignment: .leading, spacing: 8) {
+                WordHeading(word: word, size: 76, showReading: false)
+                if ex.hint { meaningHint }
+                caption("之前混淆过的组合。怎么读？")
             }
+        case .form:
+            formPrompt
         }
     }
 
@@ -352,56 +309,10 @@ struct WordChoiceExercise: View {
     }
 }
 
-// MARK: - 読み方を入力
-
-struct WordTypingExercise: View {
-    let exercise: Exercise
-    let word: Vocab
-    let outcome: Outcome?
-    @Binding var text: String
-    let onKey: () -> Void
-    let submit: () -> Void
-    @Environment(\.theme) private var theme
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            VStack(alignment: .leading, spacing: 8) {
-                WordHeading(word: word, size: 76, showReading: false)
-                if exercise.hint {
-                    Text(word.meaning).font(.system(size: 17, weight: .regular)).foregroundStyle(theme.ink.opacity(0.75))
-                }
-                Text("用罗马音输入读法")
-                    .font(.system(size: 14, weight: .regular)).foregroundStyle(theme.secondaryInk)
-            }
-
-            TextField("罗马音", text: $text)
-                .font(.system(size: 30, weight: .regular, design: .rounded))
-                .multilineTextAlignment(.center)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.asciiCapable)
-                .submitLabel(.done)
-                .focused($focused)
-                .onSubmit(submit)
-                .onChange(of: text) { _, new in if !new.isEmpty { onKey() } }
-                .disabled(outcome != nil)
-                .padding(.vertical, 18)
-                .glassEffect(.regular.tint(tint), in: .rect(cornerRadius: 22, style: .continuous))
-        }
-        .onAppear { focused = true }
-    }
-
-    private var tint: Color? {
-        guard let o = outcome else { return nil }
-        return (o.correct ? Color.hex(0x1E9E86) : Color.hex(0xEF4B3C)).opacity(0.4)
-    }
-}
-
 // MARK: - Feedback
 
 /// After every word answer: the whole word (reading, written form, meaning), what was picked,
-/// any mix-up that was recorded, and where each dimension stands.
+/// and any mix-up that was recorded.
 struct VocabReveal: View {
     let exercise: Exercise
     let word: Vocab
@@ -429,19 +340,10 @@ struct VocabReveal: View {
                 Text("你的答案：\(mine)").font(.system(size: 14, weight: .regular)).foregroundStyle(Color.hex(0xEF4B3C))
             }
             if let pair = outcome.noted, pair.count == 2 {
-                Label("已把「\(confusionLabel(pair[0]))」和「\(confusionLabel(pair[1]))」记为易混淆组合，之后会集中练习。",
+                Label("已把「\(confusionLabel(pair[0]))」和「\(confusionLabel(pair[1]))」记为易混淆组合，可以在统计里专门练。",
                       systemImage: "arrow.left.arrow.right")
                     .font(.system(size: 13))
                     .foregroundStyle(theme.secondaryInk)
-            }
-            HStack(spacing: 10) {
-                DimensionDots(word: word, size: 22, showAll: false)
-                Text(word.dimensions.map { "\($0.label) \(store.proficiency(word, $0).label)" }.joined(separator: "　"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(theme.secondaryInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
             }
             Button(action: more) {
                 Label("查看详情", systemImage: "info.circle").font(.system(size: 14, weight: .regular))

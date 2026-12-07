@@ -232,7 +232,7 @@ private struct StudyCapsule: View {
         .accessibilityHidden(!open)
         .contextMenu {
             Button("弱项练习", systemImage: "scope") { app.start(.weak, store: store) }
-            Button("只练易混假名", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
+            Button("只练易混淆的", systemImage: "arrow.left.arrow.right") { app.start(.confusion, store: store) }
         }
     }
 }

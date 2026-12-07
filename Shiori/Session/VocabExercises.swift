@@ -1,6 +1,6 @@
 import Foundation
 
-/// Builds the word exercises for each dimension. Distractors come from the user's own mix-ups first,
+/// Builds the word exercises. Distractors come from the user's own mix-ups first,
 /// then from what is genuinely easy to confuse: look-alike kanji, homophones, words sharing a kanji,
 /// long vowels / っ / dakuten in readings, look-alike katakana in spellings.
 struct VocabQuiz {
@@ -9,83 +9,15 @@ struct VocabQuiz {
     private var lib: VocabLibrary { .shared }
     private var kana: KanaLibrary { .shared }
 
-    // MARK: Which exercise
-
-    /// In-session learning steps right after a word is introduced.
-    func learning(_ w: Vocab, _ d: WordDimension, isNew: Bool, mistakes: Int, remaining: Int, claimedKnown: Bool) -> Exercise {
-        guard isNew else { return review(w, d) }
-        switch d {
-        case .meaning:
-            if claimedKnown { return fromMeaning(w) }
-            if mistakes == 0 && remaining == 1 && store.prefs.modeListening { return meaning(w, kind: .wordListening) }
-            return meaning(w, kind: .wordMeaning)
-        case .reading:
-            return claimedKnown ? readingInput(w) : readingChoice(w)
-        case .form:
-            return form(w, hint: !claimedKnown)
-        }
-    }
-
-    /// A due (or extra) review, harder the further the dimension has come.
-    func review(_ w: Vocab, _ d: WordDimension) -> Exercise {
-        let stage = store.stage(w.key(d))
-        let weak = store.proficiency(w, d) <= .fragile
-        let listening = store.prefs.modeListening
-        switch d {
-        case .meaning:
-            let pool: [(ExerciseKind, Double)] = switch stage {
-            case ...1: [(.wordMeaning, 3), (.wordListening, listening ? 1 : 0)]
-            case 2: [(.wordMeaning, 2), (.wordFromMeaning, 2), (.wordListening, listening ? 2 : 0)]
-            default: [(.wordFromMeaning, 3), (.wordListening, listening ? 2 : 0), (.wordMeaning, weak ? 2 : 1)]
-            }
-            let kind = pick(pool)
-            return kind == .wordFromMeaning ? fromMeaning(w) : meaning(w, kind: kind)
-        case .reading:
-            let pool: [(ExerciseKind, Double)] = switch stage {
-            case ...1: [(.wordReadingChoice, 1)]
-            case 2: [(.wordReadingChoice, 2), (.wordReadingInput, weak ? 1 : 3)]
-            default: [(.wordReadingInput, 3), (.wordReadingChoice, weak ? 2 : 1)]
-            }
-            return pick(pool) == .wordReadingInput ? readingInput(w) : readingChoice(w)
-        case .form:
-            let hintWeight: Double = switch stage {
-            case ...1: 1
-            case 2: weak ? 2 : 1
-            default: weak ? 1 : 0.4
-            }
-            let noHintWeight: Double = stage <= 1 ? 0 : (stage == 2 ? 1 : 2)
-            let hint = Double.random(in: 0..<(hintWeight + noHintWeight)) < hintWeight
-            return form(w, hint: hint)
-        }
-    }
-
-    private func pick(_ pool: [(ExerciseKind, Double)]) -> ExerciseKind {
-        let pool = pool.filter { $0.1 > 0 }
-        var r = Double.random(in: 0..<max(pool.reduce(0) { $0 + $1.1 }, 0.001))
-        for (k, w) in pool {
-            if r < w { return k }
-            r -= w
-        }
-        return pool.first?.0 ?? .wordMeaning
-    }
-
     // MARK: 意味
 
-    /// See (or hear) the word, choose its meaning.
-    func meaning(_ w: Vocab, kind: ExerciseKind, forced: [Vocab] = []) -> Exercise {
+    /// See the word, choose its meaning.
+    func meaning(_ w: Vocab, kind: ExerciseKind = .wordMeaning, forced: [Vocab] = []) -> Exercise {
         let others = distractors(for: w, dimension: .meaning, forced: forced)
         let options = (others.map { wordChoice($0, label: $0.meaning, target: w, d: .meaning) }
                        + [Choice(id: w.id, label: w.meaning, correct: true, itemID: w.id)]).shuffled()
         return Exercise(kind: kind, options: options, vocab: w, dimension: .meaning,
                         hint: !lib.sameWritten(w).isEmpty)
-    }
-
-    /// See the meaning, choose the word.
-    func fromMeaning(_ w: Vocab) -> Exercise {
-        let others = distractors(for: w, dimension: .meaning, preferKnown: true)
-        let options = (others.map { wordChoice($0, label: $0.written, target: w, d: .meaning) }
-                       + [Choice(id: w.id, label: w.written, correct: true, itemID: w.id)]).shuffled()
-        return Exercise(kind: .wordFromMeaning, options: options, vocab: w, dimension: .meaning)
     }
 
     /// Other words to offer next to `w`: the user's own mix-ups, then same part of speech nearby in the book.
@@ -129,13 +61,9 @@ struct VocabQuiz {
 
     // MARK: 読み
 
-    func readingChoice(_ w: Vocab, forced: [Vocab] = []) -> Exercise {
-        Exercise(kind: .wordReadingChoice, options: readingOptions(w, forced: forced), vocab: w,
-                 dimension: .reading, hint: !lib.sameWritten(w).isEmpty)
-    }
-
-    func readingInput(_ w: Vocab) -> Exercise {
-        Exercise(kind: .wordReadingInput, vocab: w, dimension: .reading, hint: !lib.sameWritten(w).isEmpty)
+    /// 拼写: from the meaning (and the kanji, if any) type how it's read.
+    func spell(_ w: Vocab) -> Exercise {
+        Exercise(kind: .wordSpell, vocab: w, dimension: .reading)
     }
 
     private func readingOptions(_ w: Vocab, forced: [Vocab]) -> [Choice] {
@@ -164,7 +92,7 @@ struct VocabQuiz {
 
     /// From the reading (and, with `hint`, the meaning) choose how the word is written.
     func form(_ w: Vocab, hint: Bool, forced: [Vocab] = [], forcedSwap: (Character, Character)? = nil,
-              kind: ExerciseKind = .wordForm) -> Exercise {
+              kind: ExerciseKind = .wordConfusion) -> Exercise {
         var used: Set<String> = [w.written]
         var out: [Choice] = []
         func addWord(_ o: Vocab) {

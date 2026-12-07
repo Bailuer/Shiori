@@ -179,21 +179,12 @@ enum KanaFontStyle: String, Codable, CaseIterable, Identifiable {
 }
 
 struct Preferences: Codable, Equatable {
-    /// questions per round before a checkpoint
-    var roundSize = 20
     /// new kana introduced per day
     var dailyNew = 10
     /// new words introduced per day
     var dailyNewWords = 10
-    /// mix vocabulary (new words and word reviews) into practice
-    var modeVocab = true
     var autoPlay = true
     var fontStyle: KanaFontStyle = .mincho
-    var modeReverse = true
-    var modeListening = true
-    var modeWords = true
-    var modeCounterpart = true
-    var modeDictation = true
     var themeID = "sakura"
     /// background and accent follow the home photo; off when a traditional colour is picked
     var followPhoto = true
@@ -206,17 +197,10 @@ struct Preferences: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = Preferences()
-        roundSize = try c.decodeIfPresent(Int.self, forKey: .roundSize) ?? d.roundSize
         dailyNew = try c.decodeIfPresent(Int.self, forKey: .dailyNew) ?? d.dailyNew
         dailyNewWords = try c.decodeIfPresent(Int.self, forKey: .dailyNewWords) ?? d.dailyNewWords
-        modeVocab = try c.decodeIfPresent(Bool.self, forKey: .modeVocab) ?? d.modeVocab
         autoPlay = try c.decodeIfPresent(Bool.self, forKey: .autoPlay) ?? d.autoPlay
         fontStyle = try c.decodeIfPresent(KanaFontStyle.self, forKey: .fontStyle) ?? d.fontStyle
-        modeReverse = try c.decodeIfPresent(Bool.self, forKey: .modeReverse) ?? d.modeReverse
-        modeListening = try c.decodeIfPresent(Bool.self, forKey: .modeListening) ?? d.modeListening
-        modeWords = try c.decodeIfPresent(Bool.self, forKey: .modeWords) ?? d.modeWords
-        modeCounterpart = try c.decodeIfPresent(Bool.self, forKey: .modeCounterpart) ?? d.modeCounterpart
-        modeDictation = try c.decodeIfPresent(Bool.self, forKey: .modeDictation) ?? d.modeDictation
         themeID = try c.decodeIfPresent(String.self, forKey: .themeID) ?? d.themeID
         followPhoto = try c.decodeIfPresent(Bool.self, forKey: .followPhoto) ?? d.followPhoto
         speechRate = try c.decodeIfPresent(Double.self, forKey: .speechRate) ?? d.speechRate
@@ -314,9 +298,6 @@ final class StudyStore {
             .map(\.key)
     }
 
-    /// Due kana and (when the word book is on) due word dimensions
-    var dueCount: Int { dueIDs().filter { prefs.modeVocab || !VocabLibrary.isWordKey($0) }.count }
-
     /// Spaced reviews answered today (items from earlier days, rated since this study day began).
     var reviewsDoneToday: Int {
         let start = Self.studyDayStart()
@@ -326,9 +307,7 @@ final class StudyStore {
     /// Today's reviews: answered so far plus still waiting (items from earlier days only).
     var reviewLoadToday: Int {
         let start = Self.studyDayStart()
-        let waiting = dueIDs().filter {
-            (prefs.modeVocab || !VocabLibrary.isWordKey($0)) && (records[$0]?.introducedAt ?? .now) < start
-        }.count
+        let waiting = dueIDs().filter { (records[$0]?.introducedAt ?? .now) < start }.count
         return reviewsDoneToday + waiting
     }
 
@@ -485,8 +464,9 @@ final class StudyStore {
         days[Self.dayKey(), default: DayStat()].learned += 1
     }
 
-    /// Every answer, of any exercise type.
-    func log(_ id: String, ok: Bool, seconds: Double, grade: SpeedGrade?) {
+    /// Every answer, of any exercise type. `countDay: false` adds it to the record's history only
+    /// (the other records of a word answered once).
+    func log(_ id: String, ok: Bool, seconds: Double, grade: SpeedGrade?, countDay: Bool = true) {
         guard var r = records[id] else { return }
         r.history.append(Attempt(ok: ok, t: seconds, g: grade, at: .now))
         if r.history.count > 10 { r.history.removeFirst(r.history.count - 10) }
@@ -498,6 +478,7 @@ final class StudyStore {
         }
         r.lastSeen = .now
         records[id] = r
+        guard countDay else { return }
         var d = days[Self.dayKey()] ?? DayStat()
         d.reviewed += 1
         if ok {

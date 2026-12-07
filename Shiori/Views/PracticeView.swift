@@ -226,7 +226,8 @@ struct PracticeView: View {
             WordExerciseBody(exercise: ex, word: w, outcome: outcome, text: $text,
                              onKey: { session.noteKeystroke() },
                              submit: { session.submit(text) },
-                             choose: { session.choose($0) })
+                             choose: { session.choose($0) },
+                             open: { wordDetail = $0 })
         } else if let item = ex.item {
             switch ex.kind {
             case .intro:

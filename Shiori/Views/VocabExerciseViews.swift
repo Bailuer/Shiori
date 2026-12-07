@@ -11,6 +11,8 @@ struct WordExerciseBody: View {
     let onKey: () -> Void
     let submit: () -> Void
     let choose: (Choice) -> Void
+    /// after answering: open another option's word
+    let open: (Vocab) -> Void
 
     var body: some View {
         switch exercise.kind {
@@ -19,7 +21,7 @@ struct WordExerciseBody: View {
         case .wordReadingInput:
             WordTypingExercise(exercise: exercise, word: word, outcome: outcome, text: $text, onKey: onKey, submit: submit)
         default:
-            WordChoiceExercise(exercise: exercise, word: word, outcome: outcome, choose: choose)
+            WordChoiceExercise(exercise: exercise, word: word, outcome: outcome, choose: choose, open: open)
         }
     }
 }
@@ -186,6 +188,7 @@ struct WordChoiceExercise: View {
     let word: Vocab
     let outcome: Outcome?
     let choose: (Choice) -> Void
+    let open: (Vocab) -> Void
     @Environment(StudyStore.self) private var store
     @Environment(\.theme) private var theme
 
@@ -194,8 +197,22 @@ struct WordChoiceExercise: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
             prompt
-            options
+            VStack(alignment: .leading, spacing: 10) {
+                options
+                if outcome != nil, exercise.options.contains(where: { otherWord($0) != nil }) {
+                    Label("点其他选项，可以看那个词", systemImage: "hand.tap")
+                        .font(.system(size: 13))
+                        .foregroundStyle(theme.secondaryInk)
+                        .transition(.opacity)
+                }
+            }
         }
+    }
+
+    /// A wrong option that is a real word (made-up spellings and readings aren't).
+    private func otherWord(_ c: Choice) -> Vocab? {
+        guard !c.correct, let id = c.itemID else { return nil }
+        return VocabLibrary.shared.word(id)
     }
 
     @ViewBuilder
@@ -289,7 +306,10 @@ struct WordChoiceExercise: View {
         case .wrong: Color.hex(0xEF4B3C).opacity(0.45)
         case .none: nil
         }
-        return Button { choose(c) } label: {
+        let other = outcome == nil ? nil : otherWord(c)
+        return Button {
+            if outcome == nil { choose(c) } else if let other { open(other) }
+        } label: {
             HStack(spacing: 10) {
                 Text(c.label)
                     .font(japanese ? KanaFont.font(store.prefs.fontStyle, size: tall ? 32 : 26, bold: false)
@@ -301,6 +321,9 @@ struct WordChoiceExercise: View {
                     Spacer(minLength: 0)
                     if state == .right { Image(systemName: "checkmark").font(.title3.bold()) }
                     if state == .wrong { Image(systemName: "xmark").font(.title3.bold()) }
+                    if other != nil {
+                        Image(systemName: "info.circle").font(.system(size: 17)).foregroundStyle(theme.secondaryInk)
+                    }
                 }
             }
             .padding(.horizontal, tall ? 10 : 22)
@@ -311,7 +334,12 @@ struct WordChoiceExercise: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(tint).interactive(), in: .rect(cornerRadius: 22, style: .continuous))
-        .allowsHitTesting(outcome == nil)
+        .overlay(alignment: .topTrailing) {
+            if tall, other != nil {
+                Image(systemName: "info.circle").font(.system(size: 14)).foregroundStyle(theme.secondaryInk).padding(10)
+            }
+        }
+        .allowsHitTesting(outcome == nil || other != nil)
     }
 
     private enum OptState { case none, right, wrong }

@@ -421,13 +421,12 @@ final class PracticeSession: Identifiable {
                               typed: typed, confusedWith: confusedWith, gaveUp: gaveUp, noted: pair)
         phase = .feedback(outcome)
 
-        // quick correct answers move on by themselves; kana words always wait so their meaning can be read,
-        // and a slow word answer waits too — it's worth a second look
+        // quick correct kana answers move on by themselves; every word answer waits on its card, so the
+        // whole word (and the other options) can be looked at before 次へ
         if !waitsForNext(ex, outcome) {
             let exID = ex.id
-            let delay = ex.vocab == nil ? 650 : 1100
             pending = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(delay))
+                try? await Task.sleep(for: .milliseconds(650))
                 guard let self, !Task.isCancelled, self.exercise?.id == exID else { return }
                 self.next()
             }
@@ -436,7 +435,7 @@ final class PracticeSession: Identifiable {
 
     /// Whether the feedback stays until 次へ
     func waitsForNext(_ ex: Exercise, _ o: Outcome) -> Bool {
-        !o.correct || ex.kind == .wordReading || ex.kind == .dictation || (ex.vocab != nil && o.grade == .slow)
+        !o.correct || ex.kind == .wordReading || ex.kind == .dictation || ex.vocab != nil
     }
 
     // MARK: Flow
